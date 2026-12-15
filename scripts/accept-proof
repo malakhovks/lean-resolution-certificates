@@ -22,7 +22,7 @@ else
   [[ $? == 1 ]] || exit 1
 fi
 echo 'PASS source audit'
-lake build Resolution check-cert Examples.Direct Examples.John Examples.Dependent Tests.Controls
+lake build Resolution check-cert Examples.Direct Examples.John Examples.Dependent Tests.Controls Tests.Correspondence Tests.Adequacy
 echo 'PASS clean Lake build'
 lake env lean Tests/Axioms.lean
 scripts/test

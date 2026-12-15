@@ -4,6 +4,8 @@ This repository checks explicit binary resolution refutations of first-order cla
 
 The theorem starts with **typed Lean data**. File parsing, correspondence to a source problem, search, translation into CNF, Skolemization and extraction of an executable are outside that theorem. The checker validates a supplied substitution. It does not compute an MGU or decide satisfiability. Rejection, a timeout and absence of a certificate leave satisfiability unknown.
 
+For the restricted mode, [the correspondence guide](docs/correspondence.md) explains how to recover a derivation from an accepted certificate and construct a certificate from a derivation. Both directions are proved in Lean. The rules are defined independently of the executable checker.
+
 ## Requirements
 
 Use a non-root account on Linux x86-64 with Bash, Docker Engine and Compose v2 or newer, Git, curl, GNU tar with zstd, and coreutils. Allow about 8 GiB of free space for downloads, images and build files. PDF checks also use Python 3 and Poppler's `pdftotext` on the host. Run the following in a fresh checkout. No host Lean or TeX installation is required.
@@ -33,7 +35,7 @@ The proof container mounts only the toolchain, project inputs and two scripts re
 These are alternatives for development or independent inspection. They use `.lake` by default, separate from the clean run.
 
 ```bash
-scripts/proof lake build Resolution check-cert Examples.Direct Examples.John Examples.Dependent Tests.Controls
+scripts/proof lake build Resolution check-cert Examples.Direct Examples.John Examples.Dependent Tests.Controls Tests.Correspondence Tests.Adequacy
 scripts/proof lake env lean Tests/Axioms.lean
 scripts/proof scripts/test
 scripts/proof lake exe check-cert --mode resolution Examples/data/scrooge.cnf.json Examples/data/scrooge.trace.json
@@ -62,6 +64,11 @@ Unexpected process termination is inconclusive. The [format specification](docs/
 | [`Resolution.eval_subst` and `rename_sound`](Resolution/Semantics.lean) | Evaluation under substitution and preservation of universally valid clauses |
 | [`Resolution.resolve_sound`, `replay_sound`, `check_sound`](Resolution/Soundness.lean) | Binary step, model invariant and contradiction from the named empty clause |
 | [`Resolution.checkLinear_iff`, `checkLinear_sound`](Resolution/Linear.lean) | Exact additional trace conditions and inherited semantic soundness |
+| [`Resolution.accepted_iff_aligned`, `linear_refutation_iff`](Resolution/Correspondence.lean) | Trace-wise and existence equivalences with the [inductive rules](Resolution/Derivation.lean) |
+| [`Resolution.rename_encoding`, `accepted_iff_prescribed`](Resolution/Renaming.lean) | Change the apart embeddings at each step while transporting the substitution and preserving the certificate |
+| [`Resolution.same_derivation_iff`](Resolution/Canonical.lean) | A test for a common derivation witness on two accepted linear certificates |
+| [`Tests.Correspondence`](Tests/Correspondence.lean) | Witness transport, repeated occurrences, empty roots, unused bindings and unchecked data |
+| [`Tests.Adequacy`](Tests/Adequacy.lean) | A consequence that cannot be the exact result of a single binary step |
 | [`Examples.Scrooge`](Examples/Scrooge.lean) | Two kernel-checked eight-step refutations of one shared ordered input |
 | [`Tests.strict_filter`](Tests/Controls.lean) | Proper inclusion of accepted **traces**, without comparing the sets of refutable problems |
 | [`Examples.John`](Examples/John.lean) and [`Examples.Dependent`](Examples/Dependent.lean) | Witness constants and a separate positive-arity function example |
@@ -73,14 +80,14 @@ In `linear-input-last`, the initial center is an input clause. Later centers are
 
 ## Paper profile
 
-Use the local copy of the private Drive **paper** subdirectory with `CSJM_template.tex`, `references.bib`, `csjmol.sty`, `doi.sty`, and `IEEEtran.bst`. The official style files must match [docker/styles.sha256](docker/styles.sha256). The source of the unmodified style files is the [journal's template archive](https://www.math.md/files/download/csjm/2024/2/CSJM_template_01_12_2024.zip). Keep those files outside Git.
+Use the local copy of the private Drive **paper** subdirectory with `manuscript.tex`, `references.bib`, `csjmol.sty`, `doi.sty`, and `IEEEtran.bst`. The official style files must match [docker/styles.sha256](docker/styles.sha256). The source of the unmodified style files is the [journal's template archive](https://www.math.md/files/download/csjm/2024/2/CSJM_template_01_12_2024.zip). Keep those files outside Git. The earlier technical shell with `CSJM_template.tex` as its sole main file is also supported. Use one main file per input directory.
 
 ```bash
 scripts/prepare paper
 scripts/paper /absolute/path/to/paper /absolute/path/to/empty-output
 ```
 
-One invocation of latexmk handles any passes required to stabilize references. It runs pdfLaTeX with shell escape disabled. Diagnostics, the A5 page boxes, text dimensions, page count and extracted word bounds are checked. Inspect the PDF visually, too. The technical shell contains placeholders. Bibliography output is disabled pending author-approved citations. The PDF checks do not certify publication readiness.
+One invocation of latexmk handles any passes required to stabilize references. It runs pdfLaTeX with shell escape disabled. Diagnostics, the A5 page boxes, text dimensions, page count and extracted word bounds are checked. Inspect the PDF visually, too. For `manuscript.tex`, BibTeX must produce a nonempty IEEEtran bibliography with up to 25 entries in first-citation order. The script checks the final TeX and BibTeX logs. Earlier TeX passes may contain temporary citation warnings. The PDF checks do not certify publication readiness.
 
 ## Sources of the exercises
 

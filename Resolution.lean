@@ -1,1 +1,1 @@
-import Resolution.Linear
+import Resolution.Renaming
