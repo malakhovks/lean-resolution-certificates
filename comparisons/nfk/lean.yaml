@@ -1,0 +1,9 @@
+# Compose paths are relative to docker/compose.yaml.
+services:
+  proof:
+    working_dir: /tmp
+    volumes: !override
+      - ${CHECKER_PATH:?compiled check-cert required}:/check-cert:ro
+      - ../comparisons/nfk/lean.sh:/lean.sh:ro
+      - ${WIRE_PATH:?decoded candidates required}:/wire:ro
+      - ${VERDICT_PATH:?new results directory required}:/result:rw

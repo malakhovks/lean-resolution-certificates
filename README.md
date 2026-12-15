@@ -78,6 +78,16 @@ In `linear-input-last`, the initial center is an input clause. Later centers are
 
 [Tests/Axioms.lean](Tests/Axioms.lean) prints transitive axioms and checks an allowlist. `propext` identifies logically equivalent propositions. `Quot.sound` identifies quotient representatives related by the underlying relation and can occur through function extensionality in library proofs. Closed sample computations use kernel reduction. [Tests/Compare.lean](Tests/Compare.lean) compares JSON samples to the actual Lean values at runtime. This is a finite integration check.
 
+## Paired replay experiment
+
+An optional [NFK subset reconstruction](comparisons/nfk/README.md) recognizes project data and composes a separate Python library of first-order replay operations. Use a matching checker binary, a new output directory and the pinned image in the linked guide. The proof core is unchanged.
+
+```bash
+comparisons/nfk/run .lake/build/bin/check-cert ../nfk-replay
+```
+
+The experiment checks the supplied traces, exact occurrence ancestry, a single corrupted binding and the handoff to the CLI. Its input sizes are specific to the stated representations. No native NFK runtime, search or proof of the Python code is claimed.
+
 ## Paper profile
 
 Use the local copy of the private Drive **paper** subdirectory with `manuscript.tex`, `references.bib`, `csjmol.sty`, `doi.sty`, and `IEEEtran.bst`. The official style files must match [docker/styles.sha256](docker/styles.sha256). The source of the unmodified style files is the [journal's template archive](https://www.math.md/files/download/csjm/2024/2/CSJM_template_01_12_2024.zip). Keep those files outside Git. The earlier technical shell with `CSJM_template.tex` as its sole main file is also supported. Use one main file per input directory.

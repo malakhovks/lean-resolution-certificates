@@ -1,0 +1,61 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+if (( HOST_UID == 0 )); then echo 'Run as a non-root user.' >&2; exit 2; fi
+if (( $# != 2 )); then echo 'usage: comparisons/nfk/run CHECK_CERT NEW_DIRECTORY' >&2; exit 2; fi
+checker=$(realpath -e "$1")
+out=$(realpath -m "$2")
+if [[ ! -x "$checker" || ! -f "$checker" || -e "$out" || "$out/" == "$here/"* ]]; then
+  echo 'Use a compiled check-cert file and a new output directory outside comparisons/nfk.' >&2
+  exit 2
+fi
+python_image=python@sha256:f78d4aeebc7903c6a445e7480e2d765dc0f67e6d235564e66f1f556172e60612
+mkdir "$out"
+mkdir "$out"/{data,observed,wire,lean,report}
+exec > >(tee "$out/run.log") 2>&1
+export CHECKER_PATH=$checker WIRE_PATH=$out/wire VERDICT_PATH=$out/lean
+dc=(docker compose -f "$root/docker/compose.yaml" -f "$here/lean.yaml" --profile proof)
+sandbox=(docker run --rm --pull=never --platform=linux/amd64 --network=none --read-only
+         --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=64
+         --user "$HOST_UID:$HOST_GID" -e HOME=/tmp -e TZ=UTC -e LC_ALL=C.UTF-8
+         --tmpfs /tmp:rw,noexec,nosuid,nodev,size=32m)
+echo "HEAD $(git -C "$root" rev-parse HEAD)"
+echo "tree $(git -C "$root" write-tree)"
+git -C "$root" status --porcelain -- comparisons/nfk Resolution Examples Main.lean
+echo "UID=$HOST_UID GID=$HOST_GID read_only=true network=none no-new-privileges cap_drop=ALL"
+echo "$python_image"
+docker image inspect "$python_image" --format '{{.Id}} {{.Architecture}}'
+"${dc[@]}" config --images
+(
+  cd "$here"
+  sha256sum run lean.sh lean.yaml *.py grammar/*.nfk engine/*.py fixtures/SHA256SUMS
+)
+echo "--- frozen fixtures to project notation"
+"${sandbox[@]}" -v "$here/neutral.py:/job/neutral.py:ro" \
+  -v "$here/compare.py:/job/compare.py:ro" -v "$here/fixtures:/job/fixtures:ro" \
+  -v "$root/Examples/data:/examples/data:ro" -v "$out/data:/data:rw" \
+  "$python_image" python3 -B /job/compare.py prepare /examples /data
+echo "--- isolated reconstruction without reference files or checker"
+"${sandbox[@]}" -v "$here/engine:/engine:ro" -v "$here/grammar:/grammar:ro" \
+  -v "$out/data:/data:ro" -v "$out/observed:/observed:rw" \
+  "$python_image" python3 -B /engine/main.py /grammar /data /observed
+echo "--- check occurrences and send decoded proposals to the CLI"
+"${sandbox[@]}" -v "$here/neutral.py:/job/neutral.py:ro" \
+  -v "$here/compare.py:/job/compare.py:ro" -v "$here/fixtures:/job/fixtures:ro" \
+  -v "$out/observed:/observed:ro" -v "$out/wire:/wire:rw" \
+  "$python_image" python3 -B /job/compare.py transfer /observed /wire
+echo "--- proof profile with prebuilt checker and new candidate files only"
+"${dc[@]}" run --rm --no-deps -T proof bash /lean.sh
+echo "--- verdict and size audit"
+"${sandbox[@]}" -v "$here/neutral.py:/job/neutral.py:ro" \
+  -v "$here/measure.py:/job/measure.py:ro" -v "$here/fixtures:/job/fixtures:ro" \
+  -v "$out/data:/run-data/data:ro" -v "$out/observed:/run-data/observed:ro" \
+  -v "$out/wire:/run-data/wire:ro" -v "$out/lean:/run-data/lean:ro" \
+  -v "$root/Examples/Scrooge.lean:/examples/Scrooge.lean:ro" \
+  -v "$root/Examples/John.lean:/examples/John.lean:ro" \
+  -v "$root/Examples/Dependent.lean:/examples/Dependent.lean:ro" \
+  -v "$out/report:/report:rw" "$python_image" python3 -B /job/measure.py /examples /run-data /report
+(cd "$out" && sha256sum data/* observed/* wire/* lean/* report/* > SHA256SUMS)

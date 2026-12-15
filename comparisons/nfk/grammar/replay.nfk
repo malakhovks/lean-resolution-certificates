@@ -1,0 +1,13 @@
+Replay = Begin (Inference) Finish;
+Inference = Read Parents Apart Instantiate Select Complement Join Compare Append;
+Begin =;
+Read =;
+Parents =;
+Apart =;
+Instantiate =;
+Select =;
+Complement =;
+Join =;
+Compare =;
+Append =;
+Finish =;

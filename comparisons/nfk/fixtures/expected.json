@@ -1,0 +1,6 @@
+{
+  "scrooge": {"status":"replayed", "clauses":8, "steps":8, "end":15, "clause":[]},
+  "john": {"status":"replayed", "clauses":8, "steps":8, "end":15, "clause":[]},
+  "dependent": {"status":"replayed", "clauses":3, "steps":2, "end":4, "clause":[]},
+  "bad-binding": {"status":"rejected", "id":8, "reason":"not-complementary"}
+}

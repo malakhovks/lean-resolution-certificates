@@ -1,0 +1,8 @@
+{
+  "source":"scrooge",
+  "target":"bad-binding",
+  "step":8,
+  "key":0,
+  "before":["V",3],
+  "after":["F","Scrooge",[]]
+}

@@ -1,0 +1,16 @@
+Input = Row (Row);
+Row = Nat ':' Clause ';';
+Trace = (Step) 'end' Nat ';';
+Step = Nat ':' Parent Parent Substitution Clause ';';
+Parent = Nat '@' Nat;
+Substitution = '{' (Binding) '}';
+Binding = Variable '=' Term ';';
+Clause = '[' (Literal) ']';
+Literal = Sign Word '(' Terms ')';
+Sign = '+' / '-';
+Terms = Term (',' Term);
+Term = Variable / Function / Word;
+Variable = '$' Nat;
+Function = Word '(' Terms ')';
+Nat =;
+Word =;
