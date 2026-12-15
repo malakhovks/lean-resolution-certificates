@@ -6,6 +6,8 @@ The theorem starts with **typed Lean data**. File parsing, correspondence to a s
 
 For the restricted mode, [the correspondence guide](docs/correspondence.md) explains how to recover a derivation from an accepted certificate and construct a certificate from a derivation. Both directions are proved in Lean. The rules are defined independently of the executable checker.
 
+For one clean build, both theorem checks, the paired replay and the full token table, follow the [fixed-revision reproducibility guide](docs/reproduce.md). It uses the binary built in that checkout.
+
 ## Requirements
 
 Use a non-root account on Linux x86-64 with Bash, Docker Engine and Compose v2 or newer, Git, curl, GNU tar with zstd, and coreutils. Allow about 8 GiB of free space for downloads, images and build files. PDF checks also use Python 3 and Poppler's `pdftotext` on the host. Run the following in a fresh checkout. No host Lean or TeX installation is required.
