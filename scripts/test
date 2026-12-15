@@ -1,0 +1,56 @@
+#!/bin/bash
+# Runs inside the proof container after the targets in scripts/accept-proof are built.
+set -euo pipefail
+checker=.lake/build/bin/check-cert
+test -x "$checker"
+ex=Examples/data
+neg=Tests/data
+total=0
+expect() {
+  local name=$1 mode=$2 cnf=$3 trace=$4 wanted=$5 expected=$6
+  local code=0 output
+  output=$("$checker" --mode "$mode" "$cnf" "$trace" 2>&1) || code=$?
+  printf '%s | %s %s | exit=%d | %s\n' "$name" "$cnf" "$trace" "$code" "$output"
+  if [[ $code != "$wanted" ]] ||
+     { [[ $wanted == 2 ]] && [[ $output != "INPUT_ERROR $expected"* ]]; } ||
+     { [[ $wanted != 2 ]] && [[ $output != "$expected" ]]; }; then
+    echo "FAIL $name" >&2
+    exit 1
+  fi
+  echo "PASS $name"
+  ((total+=1))
+}
+accept() {
+  expect "$1" "$2" "$3" "$4" 0 "ACCEPT mode=$2 clauses=$5 steps=$6 final=$7"
+}
+reject() {
+  expect "$1" "$2" "$3" "$4" 1 "REJECT mode=$2 id=$5 reason=$6"
+}
+sc=$ex/scrooge.cnf.json
+sha256sum "$sc"
+accept scrooge resolution "$sc" "$ex/scrooge.trace.json" 8 8 15
+accept scrooge-linear linear-input-last "$sc" "$ex/scrooge-linear.trace.json" 8 8 15
+reject binding resolution "$sc" "$neg/wrong-substitution.trace.json" 8 not-complementary
+reject result resolution "$sc" "$neg/wrong-result.trace.json" 9 wrong-result
+reject order linear-input-last "$sc" "$ex/scrooge.trace.json" 8 not-last
+accept ancestor-general resolution "$neg/ancestor.cnf.json" "$neg/ancestor.trace.json" 4 4 7
+reject ancestor-linear linear-input-last "$neg/ancestor.cnf.json" "$neg/ancestor.trace.json" 7 non-input-side
+accept john linear-input-last "$ex/john.cnf.json" "$ex/john.trace.json" 8 8 15
+accept dependent resolution "$ex/dependent.cnf.json" "$ex/dependent.trace.json" 3 2 4
+units=$neg/units.cnf.json
+accept units resolution "$units" "$neg/units.trace.json" 2 1 2
+reject same-sign resolution "$units" "$neg/same-sign.trace.json" 2 not-complementary
+reject self-reference resolution "$units" "$neg/forward-parent.trace.json" 2 bad-parent
+reject missing-parent resolution "$units" "$neg/unknown-parent.trace.json" 2 bad-parent
+reject id resolution "$units" "$neg/bad-id.trace.json" 4 bad-id
+reject index resolution "$units" "$neg/bad-index.trace.json" 2 bad-index
+reject repeat resolution "$units" "$neg/repeated-binding.trace.json" 2 repeated-binding
+reject final-id resolution "$units" "$neg/wrong-final.trace.json" 0 bad-final-id
+reject nonempty resolution "$units" "$neg/premature.trace.json" 0 not-empty
+accept input-empty-clause resolution "$neg/empty.cnf.json" "$neg/premature.trace.json" 1 0 0
+accept changed-center-general resolution "$units" "$neg/wrong-center.trace.json" 2 2 3
+reject changed-center-linear linear-input-last "$units" "$neg/wrong-center.trace.json" 3 wrong-center
+expect malformed resolution "$units" "$neg/malformed.json" 2 'certificate:'
+expect duplicate-key resolution "$units" "$neg/duplicate-key.json" 2 'certificate:'
+echo "PASS $total CLI cases"
+lake env lean --run Tests/Compare.lean

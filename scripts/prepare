@@ -1,0 +1,36 @@
+#!/bin/bash
+# Host-side networked preparation. No credentials enter either container.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+prepare_image() {
+  local ref
+  ref=$(docker compose -f docker/compose.yaml --profile "$1" config --images)
+  if [[ ! $ref =~ @sha256:[0-9a-f]{64}$ ]]; then echo "Missing pinned image for $1" >&2; exit 1; fi
+  docker pull --platform linux/amd64 "$ref"
+}
+prepare_lean() {
+  local version archive unpack
+  version=$(sed -n 's|^leanprover/lean4:v||p' lean-toolchain)
+  [[ $version == 4.37.0 ]] || { echo "Unknown toolchain hash" >&2; exit 1; }
+  archive=${LEAN_ARCHIVE:-.deps/lean-$version-linux.tar.zst}
+  if [[ ! -f $archive ]]; then
+    curl -fsSL --retry 4 --retry-all-errors --connect-timeout 20 \
+      "https://github.com/leanprover/lean4/releases/download/v$version/lean-$version-linux.tar.zst" \
+      -o "$archive.part"
+    mv "$archive.part" "$archive"
+  fi
+  printf '%s  %s\n' 7b808df6098591a7f3ce1d473e7a6d55043683fc9fb35242db744ce871f25a43 "$archive" | sha256sum -c -
+  if [[ ! -e .deps/lean ]]; then
+    unpack=$(mktemp -d .deps/lean.XXXXXXXX)
+    tar --zstd --strip-components=1 --no-same-owner -xf "$archive" -C "$unpack"
+    mv "$unpack" .deps/lean
+  fi
+  test -x .deps/lean/bin/lean
+}
+mkdir -p .deps
+case ${1:-all} in
+  proof) prepare_image proof; prepare_lean ;;
+  paper) prepare_image paper ;;
+  all) prepare_image proof; prepare_lean; prepare_image paper ;;
+  *) echo "usage: scripts/prepare [proof|paper|all]" >&2; exit 2 ;;
+esac

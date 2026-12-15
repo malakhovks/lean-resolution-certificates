@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+if [[ $# != 2 ]]; then echo "usage: scripts/paper INPUT_DIRECTORY EMPTY_OUTPUT_DIRECTORY" >&2; exit 2; fi
+root=$(cd "$(dirname "$0")/.." && pwd)
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+if (( HOST_UID == 0 )); then echo 'Run as a non-root user.' >&2; exit 2; fi
+in=$(realpath -e "$1")
+out=$(realpath -m "$2")
+if [[ "$out/" == "$in/"* || "$in/" == "$out/"* ]]; then
+  echo 'Use separate input and output directories.' >&2
+  exit 2
+fi
+for name in CSJM_template.tex references.bib csjmol.sty doi.sty IEEEtran.bst; do
+  [[ -f "$in/$name" ]] || { echo "Missing $name" >&2; exit 2; }
+done
+mkdir -p "$out"
+if [[ -n $(ls -A "$out") ]]; then echo "Output directory must be empty." >&2; exit 2; fi
+(
+  cd "$in"
+  sha256sum -c "$root/docker/styles.sha256"
+)
+export PAPER_DIR=$in PAPER_OUT=$out
+docker compose -f "$root/docker/compose.yaml" --profile paper run --rm --no-deps -T paper bash /typeset
+python3 "$root/scripts/pdf-check.py" "$out/CSJM_template.pdf"

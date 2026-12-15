@@ -1,0 +1,10 @@
+{"steps": [
+  {"id":8,"left":4,"right":0,"leftIdx":1,"rightIdx":0,"bindings":[[1,"a"]],"result":[{"pos":true,"pred":"CAT","args":["a"]},{"pos":true,"pred":"HOWL","args":["a"]}]},
+  {"id":9,"left":8,"right":2,"leftIdx":1,"rightIdx":2,"bindings":[[11,"a"]],"result":[{"pos":true,"pred":"CAT","args":["a"]},{"pos":false,"pred":"LS","args":[9]},{"pos":false,"pred":"HAVE","args":[9,"a"]}]},
+  {"id":10,"left":9,"right":3,"leftIdx":2,"rightIdx":0,"bindings":[[18,"John"]],"result":[{"pos":true,"pred":"CAT","args":["a"]},{"pos":false,"pred":"LS","args":["John"]}]},
+  {"id":11,"left":10,"right":5,"leftIdx":1,"rightIdx":0,"bindings":[],"result":[{"pos":true,"pred":"CAT","args":["a"]}]},
+  {"id":12,"left":11,"right":1,"leftIdx":0,"rightIdx":1,"bindings":[[5,"a"]],"result":[{"pos":false,"pred":"HAVE","args":[3,"a"]},{"pos":false,"pred":"HAVE","args":[3,7]},{"pos":false,"pred":"MOUSE","args":[7]}]},
+  {"id":13,"left":12,"right":7,"leftIdx":2,"rightIdx":0,"bindings":[[14,"b"]],"result":[{"pos":false,"pred":"HAVE","args":[6,"a"]},{"pos":false,"pred":"HAVE","args":[6,"b"]}]},
+  {"id":14,"left":13,"right":6,"leftIdx":1,"rightIdx":0,"bindings":[[12,"John"]],"result":[{"pos":false,"pred":"HAVE","args":["John","a"]}]},
+  {"id":15,"left":14,"right":3,"leftIdx":0,"rightIdx":0,"bindings":[],"result":[]}
+], "finalId": 15}

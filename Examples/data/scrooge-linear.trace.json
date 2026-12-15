@@ -1,0 +1,10 @@
+{"steps": [
+  {"id":8,"left":0,"right":3,"leftIdx":1,"rightIdx":0,"bindings":[[0,3]],"result":[{"pos":false,"pred":"CHILD","args":[3]},{"pos":false,"pred":"REINDEER","args":[5]},{"pos":true,"pred":"LOVES","args":[3,5]}]},
+  {"id":9,"left":8,"right":6,"leftIdx":2,"rightIdx":1,"bindings":[[6,"Scrooge"],[11,10]],"result":[{"pos":false,"pred":"CHILD","args":["Scrooge"]},{"pos":false,"pred":"REINDEER","args":[10]},{"pos":false,"pred":"WEIRD","args":[10]}]},
+  {"id":10,"left":9,"right":4,"leftIdx":2,"rightIdx":1,"bindings":[[20,7]],"result":[{"pos":false,"pred":"CHILD","args":["Scrooge"]},{"pos":false,"pred":"REINDEER","args":[7]},{"pos":false,"pred":"REDNOSE","args":[7]},{"pos":true,"pred":"CLOWN","args":[7]}]},
+  {"id":11,"left":10,"right":5,"leftIdx":3,"rightIdx":1,"bindings":[[14,9]],"result":[{"pos":false,"pred":"CHILD","args":["Scrooge"]},{"pos":false,"pred":"REINDEER","args":[9]},{"pos":false,"pred":"REDNOSE","args":[9]},{"pos":false,"pred":"REINDEER","args":[9]}]},
+  {"id":12,"left":11,"right":1,"leftIdx":3,"rightIdx":0,"bindings":[[18,"Rudolph"]],"result":[{"pos":false,"pred":"CHILD","args":["Scrooge"]},{"pos":false,"pred":"REINDEER","args":["Rudolph"]},{"pos":false,"pred":"REDNOSE","args":["Rudolph"]}]},
+  {"id":13,"left":12,"right":2,"leftIdx":2,"rightIdx":0,"bindings":[],"result":[{"pos":false,"pred":"CHILD","args":["Scrooge"]},{"pos":false,"pred":"REINDEER","args":["Rudolph"]}]},
+  {"id":14,"left":13,"right":1,"leftIdx":1,"rightIdx":0,"bindings":[],"result":[{"pos":false,"pred":"CHILD","args":["Scrooge"]}]},
+  {"id":15,"left":14,"right":7,"leftIdx":0,"rightIdx":0,"bindings":[],"result":[]}
+], "finalId": 15}

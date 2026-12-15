@@ -1,0 +1,16 @@
+name = "resolution_certificates"
+version = "0.1.0"
+defaultTargets = ["Resolution", "check-cert"]
+
+[[lean_lib]]
+name = "Resolution"
+
+[[lean_lib]]
+name = "Examples"
+
+[[lean_exe]]
+name = "check-cert"
+root = "Main"
+
+[[lean_lib]]
+name = "Tests"

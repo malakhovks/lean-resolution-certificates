@@ -1,0 +1,10 @@
+{"clauses": [
+  [{"pos":false,"pred":"HOUND","args":[0]},{"pos":true,"pred":"HOWL","args":[0]}],
+  [{"pos":false,"pred":"HAVE","args":[1,2]},{"pos":false,"pred":"CAT","args":[2]},{"pos":false,"pred":"HAVE","args":[1,3]},{"pos":false,"pred":"MOUSE","args":[3]}],
+  [{"pos":false,"pred":"LS","args":[4]},{"pos":false,"pred":"HAVE","args":[4,5]},{"pos":false,"pred":"HOWL","args":[5]}],
+  [{"pos":true,"pred":"HAVE","args":["John","a"]}],
+  [{"pos":true,"pred":"CAT","args":["a"]},{"pos":true,"pred":"HOUND","args":["a"]}],
+  [{"pos":true,"pred":"LS","args":["John"]}],
+  [{"pos":true,"pred":"HAVE","args":["John","b"]}],
+  [{"pos":true,"pred":"MOUSE","args":["b"]}]
+]}

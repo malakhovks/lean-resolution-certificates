@@ -1,0 +1,10 @@
+{"clauses": [
+  [{"pos":false,"pred":"CHILD","args":[0]},{"pos":true,"pred":"LOVES","args":[0,"Santa"]}],
+  [{"pos":true,"pred":"REINDEER","args":["Rudolph"]}],
+  [{"pos":true,"pred":"REDNOSE","args":["Rudolph"]}],
+  [{"pos":false,"pred":"LOVES","args":[1,"Santa"]},{"pos":false,"pred":"REINDEER","args":[2]},{"pos":true,"pred":"LOVES","args":[1,2]}],
+  [{"pos":false,"pred":"REDNOSE","args":[3]},{"pos":true,"pred":"WEIRD","args":[3]},{"pos":true,"pred":"CLOWN","args":[3]}],
+  [{"pos":false,"pred":"REINDEER","args":[4]},{"pos":false,"pred":"CLOWN","args":[4]}],
+  [{"pos":false,"pred":"WEIRD","args":[5]},{"pos":false,"pred":"LOVES","args":["Scrooge",5]}],
+  [{"pos":true,"pred":"CHILD","args":["Scrooge"]}]
+]}

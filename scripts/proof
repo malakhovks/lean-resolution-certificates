@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+if (( HOST_UID == 0 )); then echo 'Run as a non-root user.' >&2; exit 2; fi
+export LAKE_DIR=${LAKE_DIR:-$root/.lake}
+mkdir -p "$LAKE_DIR"
+export LAKE_DIR=$(realpath "$LAKE_DIR")
+test -x "$root/.deps/lean/bin/lean" || { echo 'Run scripts/prepare proof first.' >&2; exit 2; }
+options=()
+if [[ ${1:-} == --files ]]; then
+  test "$#" -ge 4 && test -f "$2" && test -f "$3" || exit 2
+  options=(-v "$(realpath "$2"):/in/cnf.json:ro" -v "$(realpath "$3"):/in/trace.json:ro")
+  shift 3
+fi
+exec docker compose -f "$root/docker/compose.yaml" --profile proof run --rm --no-deps -T "${options[@]}" proof "$@"

@@ -1,0 +1,6 @@
+{"clauses": [
+  [{"pos":true,"pred":"P","args":[]}],
+  [{"pos":false,"pred":"P","args":[]},{"pos":true,"pred":"Q","args":[]}],
+  [{"pos":false,"pred":"Q","args":[]},{"pos":true,"pred":"R","args":[]}],
+  [{"pos":false,"pred":"R","args":[]},{"pos":false,"pred":"Q","args":[]}]
+]}

@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+test "$(id -u)" != 0
+test ! -w /work/Resolution
+test -w /work/.lake
+test ! -e /work/.lake/build
+id
+grep -E '^(CapEff|NoNewPrivs):' /proc/self/status
+echo "interfaces: $(ls /sys/class/net)"
+test "$(ls /sys/class/net)" = lo
+echo "read-only sources, empty Lake build directory"
+lean --version
+lake --version
+test "$(cat lean-toolchain)" = "leanprover/lean4:v4.37.0"
+[[ $(lean --version) == 'Lean (version 4.37.0,'* ]]
+sha256sum lean-toolchain lakefile.toml lake-manifest.json
+if grep -nE '\b(sorry(Ax)?|admit|axiom|native_decide|unsafe)\b' \
+   Resolution.lean Main.lean Resolution/*.lean Examples/*.lean Tests/*.lean; then
+  echo 'FAIL source audit' >&2
+  exit 1
+else
+  [[ $? == 1 ]] || exit 1
+fi
+echo 'PASS source audit'
+lake build Resolution check-cert Examples.Direct Examples.John Examples.Dependent Tests.Controls
+echo 'PASS clean Lake build'
+lake env lean Tests/Axioms.lean
+scripts/test
+echo 'PASS proof acceptance'

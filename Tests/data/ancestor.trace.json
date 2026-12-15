@@ -1,0 +1,6 @@
+{"steps": [
+  {"id":4,"left":0,"right":1,"leftIdx":0,"rightIdx":0,"bindings":[],"result":[{"pos":true,"pred":"Q","args":[]}]},
+  {"id":5,"left":4,"right":2,"leftIdx":0,"rightIdx":0,"bindings":[],"result":[{"pos":true,"pred":"R","args":[]}]},
+  {"id":6,"left":5,"right":3,"leftIdx":0,"rightIdx":0,"bindings":[],"result":[{"pos":false,"pred":"Q","args":[]}]},
+  {"id":7,"left":6,"right":4,"leftIdx":0,"rightIdx":0,"bindings":[],"result":[]}
+], "finalId": 7}

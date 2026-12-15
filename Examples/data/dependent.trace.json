@@ -1,0 +1,4 @@
+{"steps": [
+  {"id":3,"left":0,"right":1,"leftIdx":0,"rightIdx":0,"bindings":[[0,"c"],[1,{"fn":"f","args":["c"]}]],"result":[{"pos":true,"pred":"Q","args":[{"fn":"f","args":["c"]}]}]},
+  {"id":4,"left":3,"right":2,"leftIdx":0,"rightIdx":0,"bindings":[],"result":[]}
+], "finalId": 4}

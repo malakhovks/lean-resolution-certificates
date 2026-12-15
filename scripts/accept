@@ -1,0 +1,37 @@
+#!/bin/bash
+# One clean acceptance run. All output goes into a new directory.
+set -euo pipefail
+[[ $# == 1 || $# == 2 ]] || { echo "usage: scripts/accept NEW_RESULT_DIRECTORY [PAPER_DIRECTORY]" >&2; exit 2; }
+out=$(realpath -m "$1")
+if [[ -e "$out" ]]; then echo "Use a fresh result directory" >&2; exit 2; fi
+if [[ $# == 2 ]]; then paper=$(realpath -e "$2"); fi
+cd "$(dirname "$0")/.."
+if [[ -n $(git status --porcelain --untracked-files=all) ]]; then
+  echo "Acceptance requires a clean commit. Use scripts/proof for development." >&2
+  exit 2
+fi
+mkdir -p .run "$out"
+export LAKE_DIR=$(mktemp -d "$PWD/.run/accept.XXXXXXXX")
+{
+  printf 'UTC start %s\n' "$(date -u +%FT%TZ)"
+  git rev-parse HEAD
+  docker version --format 'Docker client {{.Client.Version}} server {{.Server.Version}}'
+  docker compose version
+  for profile in proof paper; do
+    if [[ $profile == paper && -z ${paper:-} ]]; then continue; fi
+    docker compose -f docker/compose.yaml --profile "$profile" config --images
+  done
+  echo 'Profiles use network_mode=none, non-root UID, read-only rootfs and drop all capabilities.'
+} > "$out/environment.log"
+status=0
+scripts/proof bash scripts/accept-proof 2>&1 | tee "$out/proof.log" || status=$?
+printf 'proof exit %s\n' "$status" >> "$out/environment.log"
+if [[ -n ${paper:-} ]]; then
+  paperstatus=0
+  scripts/paper "$paper" "$out/typeset" 2>&1 | tee "$out/paper.log" || paperstatus=$?
+  printf 'paper exit %s\n' "$paperstatus" >> "$out/environment.log"
+  if (( paperstatus != 0 )); then status=1; fi
+fi
+printf 'UTC end %s\n' "$(date -u +%FT%TZ)" >> "$out/environment.log"
+cat "$out/environment.log"
+exit "$status"

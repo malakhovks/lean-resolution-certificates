@@ -1,0 +1,10 @@
+{"steps": [
+  {"id":8,"left":0,"right":7,"leftIdx":0,"rightIdx":0,"bindings":[[0,"Scrooge"]],"result":[{"pos":true,"pred":"LOVES","args":["Scrooge","Santa"]}]},
+  {"id":9,"left":8,"right":3,"leftIdx":0,"rightIdx":0,"bindings":[[3,"Scrooge"]],"result":[{"pos":false,"pred":"REINDEER","args":[5]},{"pos":true,"pred":"LOVES","args":[3,5]}]},
+  {"id":10,"left":9,"right":1,"leftIdx":0,"rightIdx":0,"bindings":[[10,"Rudolph"]],"result":[{"pos":true,"pred":"LOVES","args":["Scrooge","Rudolph"]}]},
+  {"id":11,"left":10,"right":6,"leftIdx":0,"rightIdx":1,"bindings":[[11,"Rudolph"]],"result":[{"pos":false,"pred":"WEIRD","args":["Rudolph"]}]},
+  {"id":12,"left":11,"right":4,"leftIdx":0,"rightIdx":1,"bindings":[[7,"Rudolph"]],"result":[{"pos":false,"pred":"REDNOSE","args":["Rudolph"]},{"pos":true,"pred":"CLOWN","args":["Rudolph"]}]},
+  {"id":13,"left":12,"right":5,"leftIdx":1,"rightIdx":1,"bindings":[[9,"Rudolph"]],"result":[{"pos":false,"pred":"REDNOSE","args":["Rudolph"]},{"pos":false,"pred":"REINDEER","args":["Rudolph"]}]},
+  {"id":14,"left":13,"right":1,"leftIdx":1,"rightIdx":0,"bindings":[],"result":[{"pos":false,"pred":"REDNOSE","args":["Rudolph"]}]},
+  {"id":15,"left":14,"right":2,"leftIdx":0,"rightIdx":0,"bindings":[],"result":[]}
+], "finalId": 15}

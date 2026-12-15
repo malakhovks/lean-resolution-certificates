@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+test "$(id -u)" != 0
+test ! -w /paper
+test -w /out
+id
+grep -E '^(CapEff|NoNewPrivs):' /proc/self/status
+echo "interfaces: $(ls /sys/class/net)"
+test "$(ls /sys/class/net)" = lo
+echo "read-only input /paper, writable /out"
+pdflatex --version | sed -n '1,2p'
+sha256sum CSJM_template.tex references.bib csjmol.sty doi.sty IEEEtran.bst
+latexmk -norc -pdf -pdflatex='pdflatex -no-shell-escape %O %S' \
+  -outdir=/out -interaction=nonstopmode -file-line-error -halt-on-error CSJM_template.tex
+log=/out/CSJM_template.log
+test -s /out/CSJM_template.pdf
+test -s "$log"
+grep -E 'CSJM-(WIDTH|FULL-HEIGHT|BODY-HEIGHT)' "$log"
+if grep -Ei 'Overfull \\[hv]box|undefined references|LaTeX Warning: (Reference|Citation).*undefined|undefined citations|Missing character|^! |Rerun to get' "$log"; then
+  echo 'FAIL final TeX diagnostics' >&2
+  exit 1
+fi
+echo 'PASS final TeX diagnostics'
+sha256sum /out/CSJM_template.pdf
