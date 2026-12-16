@@ -6,13 +6,44 @@ The theorem starts with **typed Lean data**. File parsing, correspondence to a s
 
 For the restricted mode, [the correspondence guide](docs/correspondence.md) explains how to recover a derivation from an accepted certificate and construct a certificate from a derivation. Both directions are proved in Lean. The rules are defined independently of the executable checker.
 
-For one clean build, both theorem checks, the paired replay and the full token table, follow the [fixed-revision reproducibility guide](docs/reproduce.md). It uses the binary built in that checkout.
+Use the reviewed checkout identified in the authors' technical manifest. The [reproducibility guide](docs/reproduce.md) verifies that checkout and gives the clean build, theorem audit, paired replay, token recount and focused kernel controls.
 
 ## Requirements
 
-Use a non-root account on Linux x86-64 with Bash, Docker Engine and Compose v2 or newer, Git, curl, GNU tar with zstd, and coreutils. Allow about 8 GiB of free space for downloads, images and build files. PDF checks also use Python 3 and Poppler's `pdftotext` on the host. Run the following in a fresh checkout. No host Lean or TeX installation is required.
+Use a non-root account on Linux x86-64 with Bash, Docker Engine, Compose 2.24.4 or newer, Git, curl, GNU tar with zstd, and coreutils. Allow about 8 GiB of free space. PDF checks also use Python 3 and Poppler's `pdftotext` on the host. Lean and TeX run inside containers.
 
-## One clean acceptance run
+## Clean build and example replay
+
+Run from the root of a fresh reviewed checkout with no `.lake` directory. Only dependency preparation needs network access. The [guide](docs/reproduce.md#2-prepare-the-pinned-dependencies-on-the-host) gives the cached, offline preparation route.
+
+```bash
+set -euo pipefail
+unset LAKE_DIR
+test ! -e .lake
+scripts/prepare proof
+scripts/proof lean --version
+scripts/proof lake build Resolution check-cert
+scripts/proof .lake/build/bin/check-cert --mode resolution \
+  Examples/data/scrooge.cnf.json Examples/data/scrooge.trace.json
+
+docker pull --platform=linux/amd64 python@sha256:f78d4aeebc7903c6a445e7480e2d765dc0f67e6d235564e66f1f556172e60612
+comparisons/nfk/run .lake/build/bin/check-cert ../nfk-replay
+(cd ../nfk-replay && sha256sum -c SHA256SUMS)
+cat ../nfk-replay/lean/verdicts.tsv
+```
+
+Expect Lean 4.37.0, a successful build, and `ACCEPT mode=resolution clauses=8 steps=8 final=15` for ordinary Scrooge. The [pilot](comparisons/nfk/README.md) reads the frozen `scrooge.json`, `john.json` and `dependent.json` and applies `mutation.json` as a fourth case. Start with a new `../nfk-replay` directory. Expect the following restricted-mode outcomes.
+
+| Fixture | CLI exit | Outcome |
+|---|---:|---|
+| Scrooge | 0 | `ACCEPT mode=linear-input-last clauses=8 steps=8 final=15` |
+| John | 0 | `ACCEPT mode=linear-input-last clauses=8 steps=8 final=15` |
+| Function term | 0 | `ACCEPT mode=linear-input-last clauses=3 steps=2 final=4` |
+| Scrooge, altered binding | 1 | `REJECT mode=linear-input-last id=8 reason=not-complementary` |
+
+The runner returns success when both paths match all four expected outcomes. Read `report/outcomes.csv`, `report/metrics.csv` and `wire/lineage.csv` in the output directory. The [guide's token recount](docs/reproduce.md#5-reconstruct-the-token-table) adds the quoted-identifier totals including the signature sidecar.
+
+## Broader acceptance suite
 
 Only the preparation step needs network access. The Docker images are fixed by platform digest in [Compose](docker/compose.yaml). Lean [4.37.0](https://github.com/leanprover/lean4/releases/tag/v4.37.0) is selected in `lean-toolchain`. The archive SHA-256 is checked in `scripts/prepare`. The Lake manifest has no external packages. A predownloaded archive can be supplied as an absolute path via `LEAN_ARCHIVE`.
 
@@ -79,16 +110,6 @@ Unexpected process termination is inconclusive. The [format specification](docs/
 In `linear-input-last`, the initial center is an input clause. Later centers are the immediately preceding results. The left pivot is the last occurrence in the center. All right parents must belong to the initial input. Repeated literals are retained. The mode omits framed literals, ancestor reduction, factoring and MGU checks. No full OL calculus, completeness or novelty claim follows.
 
 [Tests/Axioms.lean](Tests/Axioms.lean) prints transitive axioms and checks an allowlist. `propext` identifies logically equivalent propositions. `Quot.sound` identifies quotient representatives related by the underlying relation and can occur through function extensionality in library proofs. Closed sample computations use kernel reduction. [Tests/Compare.lean](Tests/Compare.lean) compares JSON samples to the actual Lean values at runtime. This is a finite integration check.
-
-## Paired replay experiment
-
-An optional [NFK subset reconstruction](comparisons/nfk/README.md) recognizes project data and composes a separate Python library of first-order replay operations. Use a matching checker binary, a new output directory and the pinned image in the linked guide. The proof core is unchanged.
-
-```bash
-comparisons/nfk/run .lake/build/bin/check-cert ../nfk-replay
-```
-
-The experiment checks the supplied traces, exact occurrence ancestry, a single corrupted binding and the handoff to the CLI. Its input sizes are specific to the stated representations. No native NFK runtime, search or proof of the Python code is claimed.
 
 ## Paper profile
 

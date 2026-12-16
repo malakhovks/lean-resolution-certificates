@@ -1,23 +1,19 @@
 # Reproducibility guide for a fixed certificate replay
 
-Use an authorized HTTPS Git login on Linux amd64. Use a fresh directory, a non-root account, Bash, Git, curl, GNU coreutils, tar with zstd, Docker Engine and Compose 2.24.4 or newer. Allow 8 GiB. Keep credentials on the host. Run the blocks in order in **one Bash session**. Stop on any error. The default SHA is the verified executable baseline. To reproduce a later documentation revision, set `SHA` to its full commit ID from the citation before running the first block.
+Use the reviewed checkout specified in the authors' technical manifest. On Linux amd64, use a fresh working directory, a non-root account, Bash, Git, curl, GNU coreutils, tar with zstd, Docker Engine and Compose 2.24.4 or newer. Allow 8 GiB. Keep Git credentials on the host. Run the numbered blocks in order in **one Bash session**, starting at the checked-out project root.
 
-## 1. Check out the exact revision
+## 1. Verify the checkout
 
 ```bash
 set -eu -o pipefail
-SHA=${SHA:-0c05067f6f21b19de123029992193b54d9048452}
-test -n "$SHA" && [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
-git -c http.version=HTTP/1.1 clone --no-checkout https://github.com/malakhovks/lean-resolution-certificates.git clean
-cd clean
-git checkout --detach "$SHA"
-test "$(git rev-parse HEAD)" = "$SHA"
+test "$(realpath .)" = "$(git rev-parse --show-toplevel)"
 test -z "$(git status --porcelain)"
+test -x comparisons/nfk/run
 git rev-parse HEAD 'HEAD^{tree}'
 cat lean-toolchain
 ```
 
-Expect the requested commit and `leanprover/lean4:v4.37.0`. The baseline tree is `b23953e594ec4940b9f6e459b4466115ffffb771`. This guide keeps the binary in `clean/.lake/build/bin`. The longer `scripts/accept` suite uses a different, isolated directory.
+Match the printed commit and tree to the authors' technical manifest. Expect `leanprover/lean4:v4.37.0`. This guide builds `.lake/build/bin/check-cert`. The broader `scripts/accept` suite uses its own build directory.
 
 ## 2. Prepare the pinned dependencies on the host
 
@@ -71,7 +67,7 @@ Read `../proof.log`. Check each main type and its own axiom line. Expect Lean 4.
 
 ## 4. Replay the same records once on each path
 
-The recognition-only NFK subset and the first-order terminals are an **experimental reconstruction**. See [protocol](https://github.com/malakhovks/lean-resolution-certificates/blob/0c05067f6f21b19de123029992193b54d9048452/comparisons/nfk/README.md) and [source boundaries](https://github.com/malakhovks/lean-resolution-certificates/blob/0c05067f6f21b19de123029992193b54d9048452/comparisons/nfk/SOURCES.md). Run from the checkout root. The directory `../nfk-replay` must be new.
+The recognition-only NFK subset and the first-order terminals are an **experimental reconstruction**. See the [protocol](../comparisons/nfk/README.md) and [source boundaries](../comparisons/nfk/SOURCES.md) in this checkout. The directory `../nfk-replay` must be new.
 
 ```bash
 set -eu -o pipefail
@@ -190,6 +186,6 @@ All Lean modules below have the `.lean` extension. Paths for reports are relativ
 | Negative control | `comparisons/nfk/fixtures/mutation.json`, steps 4 and 6 | ID 8 after decoding. `binding_rejected` in `Tests/Controls` concerns a different, ordinary trace |
 | Token counts | Step 5, `measure.size` | `../table.txt` and `report/metrics.csv`. Compare both scanners and the shared input |
 
-The verified clean baseline run gave SHA-256 `fbd5fef8e12e7ce97211bee9390e73fe8dbd3e838f20d4251d137cef939c84dd` for `../nfk-replay/SHA256SUMS`. This covers the generated data, observations, transfer, verdicts and reports. Logs and local binary builds can vary. The earlier totals of 23 command-line scenarios and 11 decoding checks belong to the separate historical suite. The sequence above does not rerun it.
+Compare `../nfk-replay/SHA256SUMS` with the replay checksum in the authors' technical manifest. This index covers generated data, observations, transfer, verdicts and reports. Build logs and local binary digests can vary. The earlier totals of 23 command-line scenarios and 11 decoding checks belong to the separate historical suite.
 
 OpenAI Codex prepared this guide and the two focused checks. No change to proof or runtime sources is required.
