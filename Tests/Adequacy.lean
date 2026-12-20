@@ -4,9 +4,9 @@ import Examples.Dependent
 /-!
 Comparison case from Z. Chihani, D. Miller and F. Renaud,
 "Foundational Proof Certificates in First-Order Logic", CADE 2013, §5,
-https://doi.org/10.1007/978-3-642-38574-2_11 (author PDF p. 13).
-This is a test of our binary rule, independent of any linear restriction.
-It does not run or formalize the other authors' checker.
+https://doi.org/10.1007/978-3-642-38574-2_11
+This test checks the local binary rule independently of the linear restriction.
+It does not run or formalize the external checker.
 -/
 
 namespace Tests.Adequacy

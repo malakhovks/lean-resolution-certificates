@@ -1,26 +1,22 @@
 name: resolution-certificates
-x-sandbox: &sandbox
-  platform: linux/amd64
-  pull_policy: never
-  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
-  read_only: true
-  network_mode: none
-  cap_drop: [ALL]
-  security_opt: ["no-new-privileges:true"]
-  tmpfs: ["/tmp:rw,nosuid,nodev,size=512m"]
-  pids_limit: 256
-  environment: &env
-    HOME: /tmp
-    LC_ALL: C.UTF-8
-    TZ: UTC
 services:
   proof:
-    <<: *sandbox
+    platform: linux/amd64
+    pull_policy: never
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    read_only: true
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=512m"]
+    pids_limit: 256
     profiles: [proof]
     image: debian@sha256:311f7a192fd9a92b165a86b32fa3aae9005b11849bfb1db2d4fd784559ee464f
     working_dir: /work
     environment:
-      <<: *env
+      HOME: /tmp
+      LC_ALL: C.UTF-8
+      TZ: UTC
       PATH: /opt/lean/bin:/usr/bin:/bin
       LEAN_NUM_THREADS: "4"
     volumes:
@@ -36,18 +32,3 @@ services:
       - ../scripts/test:/work/scripts/test:ro
       - ../scripts/accept-proof:/work/scripts/accept-proof:ro
       - ${LAKE_DIR:-../.lake}:/work/.lake:rw
-  paper:
-    <<: *sandbox
-    profiles: [paper]
-    image: texlive/texlive@sha256:3d8102b12172261a8191560d301fdc78a463782ad3020d08ee2dbd6f784d4f5d
-    working_dir: /paper
-    environment:
-      <<: *env
-      SOURCE_DATE_EPOCH: "1797292800"
-      FORCE_SOURCE_DATE: "1"
-      TEXMFVAR: /tmp/texmf-var
-      TEXMFCONFIG: /tmp/texmf-config
-    volumes:
-      - ${PAPER_DIR:-../.run/paper}:/paper:ro
-      - ${PAPER_OUT:-../.run/pdf}:/out:rw
-      - ../scripts/typeset:/typeset:ro

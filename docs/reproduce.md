@@ -1,6 +1,6 @@
 # Reproducibility guide for a fixed certificate replay
 
-Use the reviewed checkout specified in the authors' technical manifest. On Linux amd64, use a fresh working directory, a non-root account, Bash, Git, curl, GNU coreutils, tar with zstd, Docker Engine and Compose 2.24.4 or newer. Allow 8 GiB. Keep Git credentials on the host. Run the numbered blocks in order in **one Bash session**, starting at the checked-out project root.
+Start from a clean checkout of the commit you want to test. On Linux amd64, use a non-root account, Bash, Git, curl, GNU coreutils, tar with zstd, Docker Engine and Compose 2.24.4 or newer. Allow 8 GiB. Keep Git credentials on the host. Run the numbered blocks in order in **one Bash session**, starting at the checked-out project root.
 
 ## 1. Verify the checkout
 
@@ -13,27 +13,19 @@ git rev-parse HEAD 'HEAD^{tree}'
 cat lean-toolchain
 ```
 
-Match the printed commit and tree to the authors' technical manifest. Expect `leanprover/lean4:v4.37.0`. This guide builds `.lake/build/bin/check-cert`. The broader `scripts/accept` suite uses its own build directory.
+Record the commit and tree IDs with your results. For a repeat run, check that both IDs match the original run. Expect `leanprover/lean4:v4.37.0`. This guide builds `.lake/build/bin/check-cert`. The broader `scripts/accept` suite uses its own build directory.
 
 ## 2. Prepare the pinned dependencies on the host
 
-With both digest-addressed images cached, set `LEAN_ARCHIVE` to the absolute path of the official Linux x86-64 `lean-4.37.0-linux.tar.zst` for offline preparation. Otherwise leave it unset to use `scripts/prepare proof`. The manifest contains no external Lake packages. The build, audit, replay and recount use isolated containers with networking disabled.
+For offline preparation, cache both images and export `LEAN_ARCHIVE` with the absolute path to the official `lean-4.37.0-linux.tar.zst` archive. The preparation script verifies the archive checksum before extraction. Lake has no external package dependencies. The build, audit, replay and recount use isolated containers with networking disabled.
 
 ```bash
 set -eu -o pipefail
+scripts/prepare proof
 img=$(docker compose -f docker/compose.yaml --profile proof config --images)
 py=python@sha256:f78d4aeebc7903c6a445e7480e2d765dc0f67e6d235564e66f1f556172e60612
-for ref in "$img" "$py"; do
-  docker image inspect "$ref" >/dev/null 2>&1 || docker pull --platform=linux/amd64 "$ref"
-  docker image inspect "$ref" --format '{{.Id}} {{.Architecture}}'
-done
-if [[ -n ${LEAN_ARCHIVE:-} ]]; then
-  printf '%s  %s\n' 7b808df6098591a7f3ce1d473e7a6d55043683fc9fb35242db744ce871f25a43 "$LEAN_ARCHIVE" | sha256sum -c -
-  mkdir -p .deps/lean
-  tar --zstd --strip-components=1 --no-same-owner -xf "$LEAN_ARCHIVE" -C .deps/lean
-else
-  scripts/prepare proof
-fi
+docker image inspect "$py" >/dev/null 2>&1 || docker pull --platform=linux/amd64 "$py"
+docker image inspect "$img" "$py" --format '{{.Id}} {{.Architecture}}'
 ```
 
 ## 3. Build from an empty Lake directory and inspect the theorems
@@ -74,7 +66,7 @@ set -eu -o pipefail
 comparisons/nfk/run .lake/build/bin/check-cert ../nfk-replay
 (cd ../nfk-replay && sha256sum -c SHA256SUMS)
 cat ../nfk-replay/lean/verdicts.tsv
-sha256sum ../nfk-replay/SHA256SUMS
+printf '%s  %s\n' fbd5fef8e12e7ce97211bee9390e73fe8dbd3e838f20d4251d137cef939c84dd ../nfk-replay/SHA256SUMS | sha256sum -c -
 test -z "$(git status --porcelain)"
 ```
 
@@ -136,7 +128,7 @@ dependent shared-seq 144 132 45 33 4 4 1 2
 dependent lean-defs 150 136 0 0 4 4 1 2
 ```
 
-Each `shared-seq` row equals its `project-seq` row because the converter uses those files. The `cli-json` row counts the generated transfer files. The Lean size reference includes local aliases and excludes shared constructors and proofs. These are counts of data and recorded fields, including forced indices. Search, author effort and native NFK execution are outside the experiment.
+Each `shared-seq` row equals its `project-seq` row because the converter uses those files. The `cli-json` row counts the generated transfer files. The Lean size reference includes local aliases and excludes shared constructors and proofs. These are counts of data and recorded fields, including forced indices. Search, manual effort and native NFK execution are outside the experiment.
 
 ## 6. Check two focused examples in the kernel
 
@@ -170,7 +162,7 @@ theorem two_positions :
 LEAN
 ```
 
-Expect no axioms for `pilot_rejection` and only `propext` and `Quot.sound` for `two_positions` in `../focused.log`. This checks a concrete ambiguity. The general counting argument is separate.
+Expect no axioms for `pilot_rejection` and only `propext` and `Quot.sound` for `two_positions` in `../focused.log`. This checks one concrete ambiguity. It gives no general count of possible traces.
 
 ## 7. Check occurrence deletion with AnTT
 
@@ -203,6 +195,6 @@ All Lean modules below have the `.lean` extension. Paths for reports are relativ
 | Token counts | Step 5, `measure.size` | `../table.txt` and `report/metrics.csv`. Compare both scanners and the shared input |
 | Selection and side-position ambiguity | Step 7, `comparisons/antt/src/Lib.antt` | `../antt-results/logs/core.log` shows `pick_decompose`, both directions of `delete_equal_iff_run`, the complete pair and the fixed-prefix version |
 
-Compare `../nfk-replay/SHA256SUMS` with the replay checksum in the authors' technical manifest. This index covers generated data, observations, transfer, verdicts and reports. Build logs and local binary digests can vary. The earlier totals of 23 command-line scenarios and 11 decoding checks belong to the separate historical suite.
+Step 4 verifies the replay files and the SHA-256 digest of their index. The index covers generated data, observations, transfer files, verdicts and reports. Build logs and local binary digests can vary. Run `scripts/accept ../proof-results` separately for the 23 CLI cases and 11 decoding checks.
 
 OpenAI Codex prepared this guide and the two focused checks. No change to proof or runtime sources is required.

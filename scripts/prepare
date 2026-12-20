@@ -1,12 +1,16 @@
 #!/bin/bash
-# Host-side networked preparation. No credentials enter either container.
+# Prepare the pinned Linux amd64 toolchain and container image on the host.
 set -euo pipefail
+if (( $# > 1 )) || [[ ${1-proof} != proof ]]; then
+  echo "usage: scripts/prepare [proof]" >&2
+  exit 2
+fi
 cd "$(dirname "$0")/.."
 prepare_image() {
   local ref
-  ref=$(docker compose -f docker/compose.yaml --profile "$1" config --images)
-  if [[ ! $ref =~ @sha256:[0-9a-f]{64}$ ]]; then echo "Missing pinned image for $1" >&2; exit 1; fi
-  docker pull --platform linux/amd64 "$ref"
+  ref=$(docker compose -f docker/compose.yaml --profile proof config --images)
+  if [[ ! $ref =~ @sha256:[0-9a-f]{64}$ ]]; then echo "Missing pinned proof image" >&2; exit 1; fi
+  docker image inspect "$ref" >/dev/null 2>&1 || docker pull --platform linux/amd64 "$ref"
 }
 prepare_lean() {
   local version archive unpack
@@ -28,9 +32,5 @@ prepare_lean() {
   test -x .deps/lean/bin/lean
 }
 mkdir -p .deps
-case ${1:-all} in
-  proof) prepare_image proof; prepare_lean ;;
-  paper) prepare_image paper ;;
-  all) prepare_image proof; prepare_lean; prepare_image paper ;;
-  *) echo "usage: scripts/prepare [proof|paper|all]" >&2; exit 2 ;;
-esac
+prepare_image
+prepare_lean

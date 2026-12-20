@@ -3,12 +3,6 @@
 .deps/
 *.olean
 *.ilean
-*.docx
-*.tex
-*.sty
-*.bib
-*.bst
-*.pdf
 *.log
 *.env
 *.pem

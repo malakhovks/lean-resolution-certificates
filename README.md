@@ -6,15 +6,15 @@ The theorem starts with **typed Lean data**. File parsing, correspondence to a s
 
 For the restricted mode, [the correspondence guide](docs/correspondence.md) explains how to recover a derivation from an accepted certificate and construct a certificate from a derivation. Both directions are proved in Lean. The rules are defined independently of the executable checker.
 
-Use the reviewed checkout identified in the authors' technical manifest. The [reproducibility guide](docs/reproduce.md) verifies that checkout and gives the clean build, theorem audit, paired replay, token recount and focused kernel controls.
+The [reproducibility guide](docs/reproduce.md) shows how to record the source revision, build the checker, audit the theorems, replay the examples and check the AnTT lemmas.
 
 ## Requirements
 
-Use a non-root account on Linux x86-64 with Bash, Docker Engine, Compose 2.24.4 or newer, Git, curl, GNU tar with zstd, and coreutils. Allow about 8 GiB of free space. PDF checks also use Python 3 and Poppler's `pdftotext` on the host. Lean and TeX run inside containers.
+Use a non-root account on Linux x86-64 with Bash, Docker Engine, Compose 2.24.4 or newer, Git, curl, GNU tar with zstd, and coreutils. Allow about 8 GiB of free space. Lean runs in Docker. The [AnTT guide](comparisons/antt/README.md#reproduce) lists the additional requirements for that check.
 
 ## Clean build and example replay
 
-Run from the root of a fresh reviewed checkout with no `.lake` directory. Only dependency preparation needs network access. The [guide](docs/reproduce.md#2-prepare-the-pinned-dependencies-on-the-host) gives the cached, offline preparation route.
+Run from the root of a fresh checkout with no `.lake` directory. Only dependency preparation needs network access. The [guide](docs/reproduce.md#2-prepare-the-pinned-dependencies-on-the-host) gives the cached, offline preparation route.
 
 ```bash
 set -euo pipefail
@@ -51,23 +51,16 @@ AnTT is the proof assistant used by Rattle. Its standalone tools check the list 
 
 ## Broader acceptance suite
 
-Only the preparation step needs network access. The Docker images are fixed by platform digest in [Compose](docker/compose.yaml). Lean [4.37.0](https://github.com/leanprover/lean4/releases/tag/v4.37.0) is selected in `lean-toolchain`. The archive SHA-256 is checked in `scripts/prepare`. The Lake manifest has no external packages. A predownloaded archive can be supplied as an absolute path via `LEAN_ARCHIVE`.
+The acceptance suite uses the Linux amd64 image pinned by digest in [Compose](docker/compose.yaml). Preparation downloads only missing dependencies. Lean [4.37.0](https://github.com/leanprover/lean4/releases/tag/v4.37.0) is selected in `lean-toolchain`. The archive SHA-256 is checked in `scripts/prepare`. The Lake manifest has no external packages. A predownloaded archive can be supplied as an absolute path via `LEAN_ARCHIVE`.
 
 ```bash
 scripts/prepare proof
 scripts/accept ../proof-results
 ```
 
-For joint proof and paper acceptance, use the following commands **instead of** the two commands above. Copy only the private paper inputs to a local directory outside this repository.
+Choose a new results directory. The script checks that the checkout is clean, creates an empty Lake directory under `.run`, builds the checker, audits theorem dependencies, and runs the CLI and decoding tests. Check the exit status, `environment.log` and `proof.log`. The NFK and AnTT checks run separately.
 
-```bash
-scripts/prepare all
-scripts/accept ../iteration-results /absolute/path/to/paper
-```
-
-The results directory must be new. Acceptance checks the Git state, starts with an empty isolated Lake directory under `.run`, logs the commit and environment, builds once, audits dependencies, and runs the executable and data comparisons. The paper profile is independent. A combined run attempts it even if the proof profile fails. Check the exit status and the individual logs. A missing line is never evidence of a passing test.
-
-The proof container mounts only the toolchain, project inputs and two scripts read-only, with a writable Lake directory. The paper container has a read-only input directory and a separate output directory. Both use the caller's nonzero UID, no network, a read-only root, no Linux capabilities, a temporary directory, and no credentials. Keep all private material outside the checkout.
+The container mounts the toolchain, project inputs and test scripts read-only. It uses a writable Lake directory and a temporary directory, runs as the caller's nonzero UID, and has a read-only root filesystem, no network and no Linux capabilities.
 
 ## Individual commands
 
@@ -113,21 +106,10 @@ Unexpected process termination is inconclusive. The [format specification](docs/
 | [`Examples.John`](Examples/John.lean) and [`Examples.Dependent`](Examples/Dependent.lean) | Witness constants and a separate positive-arity function example |
 | [`Examples.Direct`](Examples/Direct.lean) | Independent logical controls, with no checker import |
 
-In `linear-input-last`, the initial center is an input clause. Later centers are the immediately preceding results. The left pivot is the last occurrence in the center. All right parents must belong to the initial input. Repeated literals are retained. The mode omits framed literals, ancestor reduction, factoring and MGU checks. No full OL calculus, completeness or novelty claim follows.
+In `linear-input-last`, the initial center is an input clause. Later centers are the immediately preceding results. The left pivot is the last occurrence in the center. All right parents must belong to the initial input. Repeated literals are retained. The mode omits framed literals, ancestor reduction, factoring and MGU checks. The mode implements a restricted rule and makes no completeness guarantee.
 
 [Tests/Axioms.lean](Tests/Axioms.lean) prints transitive axioms and checks an allowlist. `propext` identifies logically equivalent propositions. `Quot.sound` identifies quotient representatives related by the underlying relation and can occur through function extensionality in library proofs. Closed sample computations use kernel reduction. [Tests/Compare.lean](Tests/Compare.lean) compares JSON samples to the actual Lean values at runtime. This is a finite integration check.
 
-## Paper profile
-
-Use the local copy of the private Drive **paper** subdirectory with `manuscript.tex`, `references.bib`, `csjmol.sty`, `doi.sty`, and `IEEEtran.bst`. The official style files must match [docker/styles.sha256](docker/styles.sha256). The source of the unmodified style files is the [journal's template archive](https://www.math.md/files/download/csjm/2024/2/CSJM_template_01_12_2024.zip). Keep those files outside Git. The earlier technical shell with `CSJM_template.tex` as its sole main file is also supported. Use one main file per input directory.
-
-```bash
-scripts/prepare paper
-scripts/paper /absolute/path/to/paper /absolute/path/to/empty-output
-```
-
-One invocation of latexmk handles any passes required to stabilize references. It runs pdfLaTeX with shell escape disabled. Diagnostics, the A5 page boxes, text dimensions, page count and extracted word bounds are checked. Inspect the PDF visually, too. For `manuscript.tex`, BibTeX must produce a nonempty IEEEtran bibliography with up to 25 entries in first-citation order. The script checks the final TeX and BibTeX logs. Earlier TeX passes may contain temporary citation warnings. The PDF checks do not certify publication readiness.
-
 ## Sources of the exercises
 
-Scrooge is exercise 2 in G. S. Novak's [Resolution Example and Exercises](https://www.cs.utexas.edu/~novak/reso.html). His [selected solutions](https://www.cs.utexas.edu/~novak/resosol.html) give its predicate formulas. John is the worked example on the first page. The encodings, substitutions and step IDs here follow this repository's format. Neither exercise is presented as an original result.
+Scrooge is exercise 2 in G. S. Novak's [Resolution Example and Exercises](https://www.cs.utexas.edu/~novak/reso.html). His [selected solutions](https://www.cs.utexas.edu/~novak/resosol.html) give its predicate formulas. John is the worked example on the first page. The encodings, substitutions and step IDs here follow this repository's format.

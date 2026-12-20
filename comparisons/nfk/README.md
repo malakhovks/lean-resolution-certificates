@@ -2,9 +2,9 @@
 
 ## What the experiment measures
 
-A certificate is supplied in full. How much data must the user-facing notation express to replay that **same** trace? The unit of comparison is one ordered input and one candidate, with every parent, pivot, binding, proposed output and final reference fixed. Search and performance are outside the protocol. Scrooge is [Novak's exercise 2](https://www.cs.utexas.edu/~novak/reso.html), with a [published solution](https://www.cs.utexas.edu/~novak/resosol.html). John is his worked example. The particular indexed certificates, negative mutation and functional-term control are project data.
+A certificate is supplied in full. How much data must the user-facing notation express to replay that **same** trace? The unit of comparison is one ordered input and one candidate, with every parent, pivot, binding, proposed output and final reference fixed. Search and performance are outside the protocol. Scrooge is [Novak's exercise 2](https://www.cs.utexas.edu/~novak/reso.html), with his [solution](https://www.cs.utexas.edu/~novak/resosol.html). John is his worked example. The particular indexed certificates, negative mutation and functional-term control are project data.
 
-This is a recognition-only **reference reconstruction**. No native NFK runtime for first-order resolution has been validated here. The published metalanguage informs a small grammar interpreter. Local Python terminals implement the additional FOL rules. These terminals do not call Lean. A later, separate check uses the repository's existing Lean CLI. Only the typed Lean theorem has a kernel-checked soundness guarantee.
+This is a recognition-only **reference reconstruction**. No native NFK runtime for first-order resolution has been validated here. The [NFK grammar rules](SOURCES.md) guide a small interpreter. Local Python terminals implement the additional FOL rules. These terminals do not call Lean. A later, separate check uses the repository's existing Lean CLI. Only the typed Lean theorem has a kernel-checked soundness guarantee.
 
 ## Run once
 
