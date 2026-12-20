@@ -43,6 +43,12 @@ Expect Lean 4.37.0, a successful build, and `ACCEPT mode=resolution clauses=8 st
 
 The runner returns success when both paths match all four expected outcomes. Read `report/outcomes.csv`, `report/metrics.csv` and `wire/lineage.csv` in the output directory. The [guide's token recount](docs/reproduce.md#5-reconstruct-the-token-table) adds the quoted-identifier totals including the signature sidecar.
 
+## Checking occurrence deletion with AnTT
+
+The [AnTT project](comparisons/antt/README.md) formalizes the list operation used by the checker in a second proof assistant. It proves that deleting two different valid positions gives the same ordered remainder exactly when every entry from one position through the other is equal. The proof applies to lists of instantiated signed literals, with their repetitions intact.
+
+AnTT is the proof assistant used by Rattle. Its standalone tools check the list lemmas and examples. Lean remains responsible for certificate acceptance, soundness and the correspondence with derivations. The [AnTT commands](docs/reproduce.md#7-check-occurrence-deletion-with-antt) run separately from the Lean build and NFK replay.
+
 ## Broader acceptance suite
 
 Only the preparation step needs network access. The Docker images are fixed by platform digest in [Compose](docker/compose.yaml). Lean [4.37.0](https://github.com/leanprover/lean4/releases/tag/v4.37.0) is selected in `lean-toolchain`. The archive SHA-256 is checked in `scripts/prepare`. The Lake manifest has no external packages. A predownloaded archive can be supplied as an absolute path via `LEAN_ARCHIVE`.

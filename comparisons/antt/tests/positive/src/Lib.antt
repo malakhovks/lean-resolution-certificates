@@ -1,0 +1,104 @@
+-- Closed controls. Constructors name complete literals in the two examples.
+-- Only list selection and deletion are in scope.
+from Resolution use pick, pick_spec, Run, delete_equal_iff_run, pick_equal_iff_run, result_equal_iff_run
+from std.Bool use Bool, false, true, false≢true
+from std.List use List, [], ◌∷◌, ◌++◌, erase_idx, get_elem?, map, head-eq_of_cons-eq, tail-eq_of_cons-eq
+from std.Logic use ◌≢◌
+from std.Nat use suc-le-suc, zero-le
+from std.Option use some, none
+from std.Path use ap, refl, ◌≡◌
+
+pub data Signed : Type 0 where
+  neg_child_scrooge neg_reindeer_v9 neg_rednose_v9 neg_p_v1 neg_p_a pos_p_a : Signed
+
+pub singleton : pick 0 [ neg_p_a ] ≡ some (neg_p_a, [])
+singleton = refl
+
+pub first : pick 0 [ neg_p_v1, neg_p_a ] ≡ some (neg_p_v1, [ neg_p_a ])
+first = refl
+
+pub last : pick 1 [ neg_p_v1, neg_p_a ] ≡ some (neg_p_a, [ neg_p_v1 ])
+last = refl
+
+pub past_end : pick 2 [ neg_p_v1, neg_p_a ] ≡ none
+past_end = refl
+
+pub empty : pick {A = Signed} 0 [] ≡ none
+empty = refl
+
+-- A three-element run strictly inside a longer list, with both endpoints tested.
+abbrev pub block : List Signed
+block = [ neg_p_v1, neg_p_a, neg_p_a, neg_p_a, neg_p_v1 ]
+
+pub adjacent : pick 1 block ≡ pick 2 block
+adjacent = refl
+
+pub interior_run : Run block 1 3
+interior_run = (delete_equal_iff_run block 1 3
+    (suc-le-suc (suc-le-suc zero-le)) (suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc zero-le))))).0 refl
+
+pub interior_residue : erase_idx block 1 ≡ erase_idx block 3
+interior_residue = (delete_equal_iff_run block 1 3
+    (suc-le-suc (suc-le-suc zero-le)) (suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc zero-le))))).1 interior_run
+
+pub interior_pair : pick 1 block ≡ pick 3 block
+interior_pair = (pick_equal_iff_run block 1 3
+    (suc-le-suc (suc-le-suc zero-le)) (suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc zero-le))))).1 interior_run
+
+pub prefixed : [ pos_p_a ] ++ erase_idx block 1 ≡ [ pos_p_a ] ++ erase_idx block 3
+prefixed = (result_equal_iff_run [ pos_p_a ] block 1 3
+    (suc-le-suc (suc-le-suc zero-le)) (suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc zero-le))))).1 interior_run
+
+-- The two side literals in two_positions, after apart renaming, before and
+-- after replacing variable 1 by the constant a. This is a local instance.
+abbrev pub inst : Signed → Signed
+inst neg_p_v1 = neg_p_a
+inst x = x
+
+abbrev pub renamed : List Signed
+renamed = [ neg_p_v1, neg_p_a ]
+
+abbrev pub side : List Signed
+side = map inst renamed
+
+abbrev is_neg_ground : Signed → Bool
+is_neg_ground neg_p_a = true
+is_neg_ground _ = false
+
+pub before_binding : erase_idx renamed 1 ≢ erase_idx renamed 0
+before_binding e = false≢true (ap is_neg_ground (head-eq_of_cons-eq e))
+
+pub sign_matters : erase_idx [ neg_p_a, pos_p_a ] 0 ≢ erase_idx [ neg_p_a, pos_p_a ] 1
+sign_matters e = false≢true (ap is_neg_ground (head-eq_of_cons-eq e))
+
+pub two_positions : (pick 0 side ≡ some (neg_p_a, [ neg_p_a ]))
+    × (pick 1 side ≡ some (neg_p_a, [ neg_p_a ]))
+two_positions = (refl, refl)
+
+-- Scrooge result 11. These are positions in the next CENTER, not a side run.
+abbrev pub row11 : List Signed
+row11 = [ neg_child_scrooge, neg_reindeer_v9, neg_rednose_v9, neg_reindeer_v9 ]
+
+pub same_endpoints : get_elem? row11 1 ≡ get_elem? row11 3
+same_endpoints = refl
+
+pub left_copy : pick 1 row11 ≡
+    some (neg_reindeer_v9, [ neg_child_scrooge, neg_rednose_v9, neg_reindeer_v9 ])
+left_copy = refl
+
+pub right_copy : pick 3 row11 ≡
+    some (neg_reindeer_v9, [ neg_child_scrooge, neg_reindeer_v9, neg_rednose_v9 ])
+right_copy = refl
+
+abbrev is_reindeer : Signed → Bool
+is_reindeer neg_reindeer_v9 = true
+is_reindeer _ = false
+
+pub separated : erase_idx row11 1 ≢ erase_idx row11 3
+separated e = false≢true (ap is_reindeer (head-eq_of_cons-eq (tail-eq_of_cons-eq e)))
+
+-- A failed proof by reflexivity alone would not prove the claim false.
+-- Prove the negation at exactly the input used by the negative project.
+pub counterexample : pick 0 [ true, false, true ] ≢ pick 2 [ true, false, true ]
+counterexample e =
+    false≢true (head-eq_of_cons-eq (pick_spec [ true, false, true ] 0 true [ true, false ] e).2)

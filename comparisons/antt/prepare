@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Stage pinned public inputs for offline builds. Run outside Docker, as a user."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+import tempfile
+import tomllib
+
+RATTLE = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+ARCHIVE = "4e5d430bc3da0ac290af65d97899923e08cb2941e95258d198666c8b752446f0"
+LOCK = "c8c347f6a3fadb2ff47ae90d5407c86db8d345a13157a2f02df9d7765ea49447"
+TARGET = "x86_64-unknown-linux-gnu"
+RUST = "2026-08-15"
+COMPONENTS = {
+    "cargo": "cfdcb2028e4510dafc89269d917b8c5e3ae4d2610b4f090ea62b0232a8d9aea6",
+    "rust-std": "d4a2894d7a6b8728c504edbbb3d55e5fa04cb3f2a9984940cf0185d61104166d",
+    "rustc": "e103cd8488a6460db6df4b4ff091ecab7bd202e396205c49cf30312fda0786a2",
+}
+IMAGE = "rust@sha256:4f572135209e89d488fadb81d8a07309857f9b9c5280b54c85a44b71629e8cca"
+
+
+def digest(path):
+    with path.open("rb") as src:
+        return hashlib.file_digest(src, "sha256").hexdigest()
+
+
+def verify(path, expected):
+    if digest(path) != expected:
+        raise SystemExit(f"SHA-256 mismatch: {path}")
+    print(expected, path.name, flush=True)
+
+
+def fetch(path, url, expected, offline):
+    if not path.exists():
+        if offline:
+            raise SystemExit(f"missing in offline cache: {path}")
+        with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+            part = Path(tmp) / path.name
+            subprocess.run(["curl", "--disable", "--fail", "--location", "--silent", "--show-error",
+                            "--proto", "=https", "--retry", "4", "-o", str(part), url], check=True)
+            verify(part, expected)
+            part.replace(path)
+    else:
+        verify(path, expected)
+    return path
+
+
+def main():
+    if len(sys.argv) != 3 or os.getuid() == 0:
+        raise SystemExit("usage (non-root): prepare DOWNLOAD_CACHE NEW_PREPARED_DIRECTORY")
+    os.umask(0o077)
+    cache, dest = (Path(arg).resolve() for arg in sys.argv[1:])
+    offline = os.environ.get("OFFLINE") == "1"
+    if not hasattr(tarfile, "data_filter"):
+        raise SystemExit("Use Python 3.11.4+ with tarfile.data_filter")
+    if subprocess.run(["docker", "image", "inspect", IMAGE], stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL).returncode:
+        if offline:
+            raise SystemExit(f"missing local Docker image: {IMAGE}")
+        subprocess.run(["docker", "pull", "--platform=linux/amd64", IMAGE], check=True)
+    dest.mkdir()
+    vendor, rust = dest / "vendor", dest / "toolchain"
+    for folder in (vendor, rust, cache / "dist", cache / "packages"):
+        folder.mkdir(parents=True, exist_ok=True)
+    archive = fetch(cache / "rattle.tar.gz",
+                    f"https://codeload.github.com/anthropics/rattle/tar.gz/{RATTLE}",
+                    ARCHIVE, offline)
+    # Preserve the library's links to ../third_party. Keep the whole AnTT subtree.
+    subprocess.run(["tar", "-xzf", str(archive), "--no-same-owner", "--strip-components=1",
+                    "-C", str(dest), f"rattle-{RATTLE}/antt"], check=True)
+    lock = dest / "antt" / "Cargo.lock"
+    verify(lock, LOCK)
+    for name, expected in COMPONENTS.items():
+        stem = f"{name}-nightly-{TARGET}"
+        pkg = fetch(cache / "dist" / (stem + ".tar.xz"),
+                    f"https://static.rust-lang.org/dist/{RUST}/{stem}.tar.xz", expected, offline)
+        sub = name + "-" + TARGET if name == "rust-std" else name
+        subprocess.run(["tar", "-xJf", str(pkg), "--no-same-owner", "--strip-components=2",
+                        "-C", str(rust), f"{stem}/{sub}"], check=True)
+    for pkg in tomllib.loads(lock.read_text())["package"]:
+        if "source" not in pkg:
+            continue
+        name = pkg["name"]
+        stem = f"{name}-{pkg['version']}"
+        archive = fetch(cache / "packages" / (stem + ".crate"),
+                        f"https://static.crates.io/crates/{name}/{stem}.crate",
+                        pkg["checksum"], offline)
+        with tarfile.open(archive) as tar:
+            tar.extractall(vendor, filter="data")
+        crate = vendor / stem
+        files = {str(f.relative_to(crate)): digest(f)
+                 for f in sorted(crate.rglob("*")) if f.is_file()}
+        (crate / ".cargo-checksum.json").write_text(
+            json.dumps({"files": files, "package": pkg["checksum"]}))
+    print(f"Prepared AnTT from {RATTLE}, Rust nightly-{RUST} and {len(list(vendor.iterdir()))} crates.")
+
+
+if __name__ == "__main__":
+    main()

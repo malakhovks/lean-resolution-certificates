@@ -172,6 +172,22 @@ LEAN
 
 Expect no axioms for `pilot_rejection` and only `propext` and `Quot.sound` for `two_positions` in `../focused.log`. This checks a concrete ambiguity. The general counting argument is separate.
 
+## 7. Check occurrence deletion with AnTT
+
+Run this block on its own from the repository root. See the [AnTT guide](../comparisons/antt/README.md) for additional prerequisites, offline staging, statements and scope. Use a new directory for the prepared inputs, the build and each result. The download cache can be reused.
+
+```bash
+set -euo pipefail
+comparisons/antt/prepare ../antt-downloads ../antt-inputs
+comparisons/antt/build ../antt-inputs ../antt-build
+comparisons/antt/check ../antt-inputs ../antt-build ../antt-results
+(cd ../antt-results/logs && sha256sum -c SHA256SUMS)
+(cd comparisons/antt && sha256sum -c ../../../antt-results/logs/inputs.sha256)
+cat ../antt-results/logs/summary.txt
+```
+
+Expect the positive checks to succeed, `core.log` to end in `passed` after both kernels, and the isolated claim `endpoints_suffice` to fail at its proof. The script checks the cause of the failure. Preserve `logs/` alongside the source revision. To recheck with a clean cache, repeat only the check step with a new result directory.
+
 ## Evidence map
 
 All Lean modules below have the `.lean` extension. Paths for reports are relative to `../nfk-replay/`.
@@ -185,6 +201,7 @@ All Lean modules below have the `.lean` extension. Paths for reports are relativ
 | Function application | `Tests/Correspondence`, `functional_linear`, step 4 | Final 4 in `lean/verdicts.tsv` |
 | Negative control | `comparisons/nfk/fixtures/mutation.json`, steps 4 and 6 | ID 8 after decoding. `binding_rejected` in `Tests/Controls` concerns a different, ordinary trace |
 | Token counts | Step 5, `measure.size` | `../table.txt` and `report/metrics.csv`. Compare both scanners and the shared input |
+| Selection and side-position ambiguity | Step 7, `comparisons/antt/src/Lib.antt` | `../antt-results/logs/core.log` shows `pick_decompose`, both directions of `delete_equal_iff_run`, the complete pair and the fixed-prefix version |
 
 Compare `../nfk-replay/SHA256SUMS` with the replay checksum in the authors' technical manifest. This index covers generated data, observations, transfer, verdicts and reports. Build logs and local binary digests can vary. The earlier totals of 23 command-line scenarios and 11 decoding checks belong to the separate historical suite.
 

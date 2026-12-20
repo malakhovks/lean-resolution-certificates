@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Build the two upstream tools. This step has no network access.
+set -euo pipefail
+umask 077
+if [[ $# != 2 || $(id -u) == 0 ]]; then
+    echo "usage (non-root): $0 PREPARED_DIRECTORY NEW_BUILD_DIRECTORY" >&2
+    exit 2
+fi
+deps=$(realpath -e "$1")
+out=$(realpath -m "$2")
+image=rust@sha256:4f572135209e89d488fadb81d8a07309857f9b9c5280b54c85a44b71629e8cca
+test -x "$deps/toolchain/bin/rustc"
+test -f "$deps/antt/Cargo.lock"
+test -d "$deps/vendor"
+mkdir "$out"
+exec > >(tee "$out/build.log") 2>&1
+echo "$image"
+docker image inspect "$image" --format '{{.Id}} {{.Architecture}}'
+docker run --rm --pull=never --platform=linux/amd64 --network=none --read-only \
+  --user "$(id -u):$(id -g)" --cap-drop=ALL --security-opt=no-new-privileges \
+  --pids-limit=384 --tmpfs /tmp:rw,nosuid,nodev,size=1024m \
+  -e HOME=/tmp -e TZ=UTC -e LC_ALL=C.UTF-8 -e CARGO_HOME=/tmp/cargo \
+  -e PATH=/opt/toolchain/bin:/usr/bin:/bin -e CARGO_TARGET_DIR=/build \
+  -v "$deps/toolchain:/opt/toolchain:ro" -v "$deps/antt:/antt:ro" \
+  -v "$deps/vendor:/vendor:ro" -v "$out:/build:rw" -w /antt "$image" bash -euc '
+    test "$(id -u)" != 0
+    test ! -w /antt
+    test "$(ls /sys/class/net)" = lo
+    rustc -Vv
+    cargo -V
+    gcc --version | head -1
+    sha256sum Cargo.toml Cargo.lock rust-toolchain.toml
+    grep "^overflow-checks = true" Cargo.toml
+    mkdir "$CARGO_HOME"
+    printf "%s\n" "[source.crates-io]" "replace-with = \"offline\"" \
+      "[source.offline]" "directory = \"/vendor\"" > "$CARGO_HOME/config.toml"
+    set -x
+    cargo build --release --locked --offline -p antt -p antt-core
+    cd /build
+    sha256sum release/antt release/antt-core
+  '

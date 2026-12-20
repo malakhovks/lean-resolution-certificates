@@ -1,0 +1,195 @@
+-- An ordered clause is a list. A stands for the type of whole signed
+-- literals after instantiation. No decision procedure for equality is needed.
+from std.List use
+    List, [], ◌∷◌, ◌++◌, length, take, drop, erase_idx, get_elem, get_elem?,
+    head-eq_of_cons-eq, tail-eq_of_cons-eq, append_cancel_left, append-nil,
+    length-append, length-erase_idx-add-one, length-take, take-append-drop,
+    drop-eq-get_elem-cons, get_elem?-eq-get_elem
+from std.Logic use ◌↔◌
+from std.Nat use
+    ℕ, zero, suc, ◌≤◌, ◌<◌, le_of_suc-le-suc, not-suc-le-zero,
+    suc-le-suc, zero-le, le_of_lt, le_refl, lt_trans, lt_of_not-le, min-eq_left, suc_inj
+from std.Option use Option, some, none, map, some-injective, none-ne-some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+mod _ {ℓ} {A : Type ℓ} where
+  -- Same three cases as Resolution.pick in Lean, with zero-based positions.
+  abbrev pub pick : ℕ → List A → Option (A × List A)
+  pick i [] = none
+  pick zero (x ∷ xs) = some (x, xs)
+  pick (suc i) (x ∷ xs) =
+      map {B = A × List A} (λ t. (t.0, x ∷ t.1)) (pick i xs)
+
+  pub pick_outside : (xs : List A) (i : ℕ) → length xs ≤ i → pick i xs ≡ none
+  pick_outside [] i h = refl
+  pick_outside (x ∷ xs) zero h = absurd (not-suc-le-zero h)
+  pick_outside (x ∷ xs) (suc i) h =
+      ap (map {A = A × List A} {B = A × List A} (λ t. (t.0, x ∷ t.1)))
+        (pick_outside xs i (le_of_suc-le-suc h))
+
+  pub pick_inside : (xs : List A) (i : ℕ) (h : i < length xs)
+      → pick i xs ≡ some (get_elem xs i h, erase_idx xs i)
+  pick_inside [] i h = absurd (not-suc-le-zero h)
+  pick_inside (x ∷ xs) zero h = refl
+  pick_inside (x ∷ xs) (suc i) h =
+      ap (map {A = A × List A} {B = A × List A} (λ t. (t.0, x ∷ t.1)))
+        (pick_inside xs i (le_of_suc-le-suc h))
+
+  pub delete_order : (xs : List A) (i : ℕ)
+      → erase_idx xs i ≡ take i xs ++ drop (suc i) xs
+  delete_order [] zero = refl
+  delete_order [] (suc i) = refl
+  delete_order (x ∷ xs) zero = refl
+  delete_order (x ∷ xs) (suc i) = ap {B = List A} (λ r. x ∷ r) (delete_order xs i)
+
+  pub pick_at : (xs ys : List A) (p : A)
+      → pick (length xs) (xs ++ p ∷ ys) ≡ some (p, xs ++ ys)
+  pick_at [] ys p = refl
+  pick_at (x ∷ xs) ys p =
+      ap (map {A = A × List A} {B = A × List A} (λ t. (t.0, x ∷ t.1)))
+        (pick_at xs ys p)
+
+  -- Recover the very occurrence, even if a different index returns the same pair.
+  pub pick_spec : (xs : List A) (i : ℕ) (p : A) (r : List A)
+      → pick i xs ≡ some (p, r)
+      → (h : i < length xs) × (get_elem xs i h ≡ p) × (erase_idx xs i ≡ r)
+  pick_spec xs i p r e =
+      let h : i < length xs = lt_of_not-le λ z.
+            none-ne-some {A = A × List A} (p, r) (sym (pick_outside xs i z) ∙ e) in
+      let pair = some-injective {A = A × List A} (get_elem xs i h, erase_idx xs i) (p, r)
+            (sym (pick_inside xs i h) ∙ e)
+      in (h, (λ j. (pair j).0), (λ j. (pair j).1))
+
+  pub pick_size : (xs : List A) (i : ℕ) (p : A) (r : List A)
+      → pick i xs ≡ some (p, r) → length xs ≡ suc (length r)
+  pick_size xs i p r e =
+      let t = pick_spec xs i p r e in
+      sym (length-erase_idx-add-one xs {i = i} t.0) ∙ ap suc (ap length t.2)
+
+  pub pick_decompose : (xs : List A) (i : ℕ) (p : A) (r : List A)
+      → pick i xs ≡ some (p, r)
+      → (pre : List A) × (post : List A) × (xs ≡ pre ++ p ∷ post) × (i ≡ length pre) × (r ≡ pre ++ post)
+  pick_decompose xs i p r e =
+      let t = pick_spec xs i p r e in
+      let tail = drop-eq-get_elem-cons xs {i = i} t.0
+              ∙ ap {B = List A} (λ y. y ∷ drop (suc i) xs) t.1
+      in (take i xs, drop (suc i) xs,
+          sym (take-append-drop i xs) ∙ ap {B = List A} (λ ys. take i xs ++ ys) tail,
+          sym (length-take i xs ∙ min-eq_left (le_of_lt t.0)),
+          sym t.2 ∙ delete_order xs i)
+
+  drop_end : (xs : List A) → drop (length xs) xs ≡ []
+  drop_end [] = refl
+  drop_end (x ∷ xs) = drop_end xs
+
+  pub pick_last_iff : (xs : List A) (i : ℕ) (p : A) (r : List A)
+      → suc i ≡ length xs → (pick i xs ≡ some (p, r)) ↔ (xs ≡ r ++ [ p ])
+  pick_last_iff xs i p r last = (forward, backward)
+    where
+      forward : pick i xs ≡ some (p, r) → xs ≡ r ++ [ p ]
+      forward e =
+          let t = pick_spec xs i p r e in
+          let end_drop = ap (λ n. drop n xs) last ∙ drop_end xs in
+          let tail = drop-eq-get_elem-cons xs {i = i} t.0
+                ∙ (λ j. t.1 j ∷ end_drop j) in
+          let rest = sym t.2 ∙ delete_order xs i
+                ∙ ap (λ ys. take i xs ++ ys) end_drop ∙ append-nil (take i xs) in
+          sym (take-append-drop i xs) ∙ (λ j. take i xs ++ tail j)
+              ∙ ap (λ ys. ys ++ [ p ]) (sym rest)
+      backward : xs ≡ r ++ [ p ] → pick i xs ≡ some (p, r)
+      backward e =
+          let pos = suc_inj (last ∙ ap length e ∙ length-append r [ p ]) in
+          (λ j. pick (pos j) (e j)) ∙ pick_at r [] p
+              ∙ (λ j. some (p, append-nil r j))
+
+  -- Runs are specified directly by lookup at every index in a closed interval.
+  -- Both arguments of get_elem? below are in bounds under the main hypotheses.
+  abbrev pub Run : List A → ℕ → ℕ → Type ℓ
+  Run xs u v = (k : ℕ) → u ≤ k → k ≤ v → get_elem? xs k ≡ get_elem? xs u
+
+  -- Compare a list with the result of deleting its j-th entry and
+  -- prepending x. They agree precisely when the prefix through j is all x.
+  prefix_necessary : (xs : List A) (j : ℕ) (x : A) → j < length xs
+      → xs ≡ x ∷ erase_idx xs j → (k : ℕ) → k ≤ j → get_elem? xs k ≡ some x
+  prefix_necessary [] j x valid e k bound = absurd (not-suc-le-zero valid)
+  prefix_necessary (y ∷ ys) j x valid e zero bound =
+      ap {B = Option A} some (head-eq_of_cons-eq e)
+  prefix_necessary (y ∷ ys) zero x valid e (suc k) bound =
+      absurd (not-suc-le-zero bound)
+  prefix_necessary (y ∷ ys) (suc j) x valid e (suc k) bound =
+      prefix_necessary ys j y (le_of_suc-le-suc valid)
+        (tail-eq_of_cons-eq e) k (le_of_suc-le-suc bound)
+      ∙ ap {B = Option A} some (head-eq_of_cons-eq e)
+
+  prefix_sufficient : (xs : List A) (j : ℕ) (x : A) → j < length xs
+      → ((k : ℕ) → k ≤ j → get_elem? xs k ≡ some x) → xs ≡ x ∷ erase_idx xs j
+  prefix_sufficient [] j x valid all = absurd (not-suc-le-zero valid)
+  prefix_sufficient (y ∷ ys) zero x valid all =
+      λ i. some-injective y x (all zero zero-le) i ∷ ys
+  prefix_sufficient (y ∷ ys) (suc j) x valid all =
+      let h = some-injective y x (all zero zero-le) in
+      let tail = prefix_sufficient ys j y (le_of_suc-le-suc valid)
+            (λ k b. all (suc k) (suc-le-suc b) ∙ sym (all zero zero-le)) in
+      λ i. h i ∷ tail i
+
+  pub run_of_delete_equal : (xs : List A) (u v : ℕ) → u < v → v < length xs
+      → erase_idx xs u ≡ erase_idx xs v → Run xs u v
+  run_of_delete_equal [] u v lt valid e = absurd (not-suc-le-zero valid)
+  run_of_delete_equal (x ∷ xs) u zero lt valid e = absurd (not-suc-le-zero lt)
+  run_of_delete_equal (x ∷ xs) zero (suc v) lt valid e = step
+    where
+      step : Run (x ∷ xs) zero (suc v)
+      step zero lo hi = refl
+      step (suc k) lo hi =
+          prefix_necessary xs v x (le_of_suc-le-suc valid) e k (le_of_suc-le-suc hi)
+  run_of_delete_equal (x ∷ xs) (suc u) (suc v) lt valid e =
+      step (run_of_delete_equal xs u v (le_of_suc-le-suc lt) (le_of_suc-le-suc valid)
+        (tail-eq_of_cons-eq e))
+    where
+      step : Run xs u v → Run (x ∷ xs) (suc u) (suc v)
+      step run zero lo hi = absurd (not-suc-le-zero lo)
+      step run (suc k) lo hi = run k (le_of_suc-le-suc lo) (le_of_suc-le-suc hi)
+
+  pub delete_equal_of_run : (xs : List A) (u v : ℕ) → u < v → v < length xs
+      → Run xs u v → erase_idx xs u ≡ erase_idx xs v
+  delete_equal_of_run [] u v lt valid run = absurd (not-suc-le-zero valid)
+  delete_equal_of_run (x ∷ xs) u zero lt valid run = absurd (not-suc-le-zero lt)
+  delete_equal_of_run (x ∷ xs) zero (suc v) lt valid run =
+      prefix_sufficient xs v x (le_of_suc-le-suc valid)
+        (λ k b. run (suc k) zero-le (suc-le-suc b))
+  delete_equal_of_run (x ∷ xs) (suc u) (suc v) lt valid run =
+      ap {B = List A} (λ ys. x ∷ ys)
+        (delete_equal_of_run xs u v (le_of_suc-le-suc lt) (le_of_suc-le-suc valid)
+          (λ k lo hi. run (suc k) (suc-le-suc lo) (suc-le-suc hi)))
+
+  pub delete_equal_iff_run : (xs : List A) (u v : ℕ) → u < v → v < length xs
+      → (erase_idx xs u ≡ erase_idx xs v) ↔ Run xs u v
+  delete_equal_iff_run xs u v lt valid =
+      (run_of_delete_equal xs u v lt valid, delete_equal_of_run xs u v lt valid)
+
+  -- The whole output agrees: the two deletions remove equal elements, too.
+  pub pick_equal_iff_run : (xs : List A) (u v : ℕ) → u < v → v < length xs
+      → (pick u xs ≡ pick v xs) ↔ Run xs u v
+  pick_equal_iff_run xs u v lt valid = (forward, backward)
+    where
+      left : u < length xs
+      left = lt_trans lt valid
+      forward : pick u xs ≡ pick v xs → Run xs u v
+      forward e =
+          run_of_delete_equal xs u v lt valid
+            (pick_spec xs u (get_elem xs v valid) (erase_idx xs v) (e ∙ pick_inside xs v valid)).2
+      backward : Run xs u v → pick u xs ≡ pick v xs
+      backward run =
+          let head = some-injective (get_elem xs u left) (get_elem xs v valid)
+                (sym (get_elem?-eq-get_elem xs left) ∙ sym (run v (le_of_lt lt) (le_refl v))
+                  ∙ get_elem?-eq-get_elem xs valid) in
+          let rest = delete_equal_of_run xs u v lt valid run in
+          pick_inside xs u left ∙ (λ i. some (head i, rest i)) ∙ sym (pick_inside xs v valid)
+
+  -- The left (center) remainder is fixed during side-position recovery.
+  pub result_equal_iff_run : (pre xs : List A) (u v : ℕ) → u < v → v < length xs
+      → (pre ++ erase_idx xs u ≡ pre ++ erase_idx xs v) ↔ Run xs u v
+  result_equal_iff_run pre xs u v lt valid =
+      (λ e. run_of_delete_equal xs u v lt valid
+          (append_cancel_left pre (erase_idx xs u) (erase_idx xs v) e),
+       λ r. ap (λ t. pre ++ t) (delete_equal_of_run xs u v lt valid r))

@@ -1,0 +1,9 @@
+-- Intentionally false. Equal endpoints alone do not suffice. The following
+-- claim must be refused at its proof, with inputs and imports well formed.
+from Resolution use pick
+from std.Bool use false, true
+from std.List use [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+pub endpoints_suffice : pick 0 [ true, false, true ] ≡ pick 2 [ true, false, true ]
+endpoints_suffice = refl

@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Elaborate from an empty cache. Freeze it before invoking the two kernels.
+set -euo pipefail
+umask 077
+if [[ $# != 3 || $(id -u) == 0 ]]; then
+    echo "usage (non-root): $0 PREPARED_DIRECTORY BUILD_DIRECTORY NEW_RESULT_DIRECTORY" >&2
+    exit 2
+fi
+here=$(cd "$(dirname "$0")" && pwd -P)
+deps=$(realpath -e "$1")
+bin=$(realpath -e "$2/release")
+out=$(realpath -m "$3")
+image=rust@sha256:4f572135209e89d488fadb81d8a07309857f9b9c5280b54c85a44b71629e8cca
+test -x "$bin/antt"
+test -x "$bin/antt-core"
+test -f "$deps/antt/lib/antt-project.json"
+if [[ "$out/" == "$here/"* || "$out/" == "$deps/"* || "$out/" == "$bin/"* ]]; then
+    echo "Choose a new result directory outside the mounted inputs." >&2
+    exit 2
+fi
+mkdir "$out"
+mkdir "$out"/{positive,negative,logs}
+log="$out/logs"
+runtime=(docker run --rm --pull=never --platform=linux/amd64 --network=none --read-only
+    --user "$(id -u):$(id -g)" --cap-drop=ALL --security-opt=no-new-privileges
+    --pids-limit=256 --tmpfs /tmp:rw,nosuid,nodev,size=1024m
+    -e HOME=/tmp -e TZ=UTC -e LC_ALL=C.UTF-8
+    -v "$deps/antt:/antt:ro" -v "$here:/proof:ro"
+    -v "$bin/antt:/tools/antt:ro" -v "$bin/antt-core:/tools/antt-core:ro" -w /proof)
+{
+    echo "$image"
+    docker image inspect "$image" --format '{{.Id}} {{.Architecture}}'
+    (cd "$bin" && sha256sum antt antt-core)
+    (cd "$deps/antt" && sha256sum Cargo.toml Cargo.lock rust-toolchain.toml)
+    echo 'network=none read_only=true cap_drop=ALL no_new_privileges=true'
+} > "$log/environment.log"
+(
+    cd "$here"
+    sha256sum prepare build check antt-project.json src/Lib.antt \
+        tests/{positive,negative}/{antt-project.json,src/Lib.antt}
+) > "$log/inputs.sha256"
+
+run_check() {
+    local group=$1
+    "${runtime[@]}" -v "$out/$group:/cache:rw" -e ANTT_CACHE_DIR=/cache "$image" bash -euc '
+        test "$(id -u)" != 0
+        test ! -w /proof
+        test ! -w /antt
+        test "$(ls /sys/class/net)" = lo
+        if [[ $1 == positive ]]; then
+            mkdir /tmp/library
+            echo "ANTT_CACHE_DIR=/tmp/library antt check src (empty cache)"
+            ANTT_CACHE_DIR=/tmp/library /tools/antt check src
+            echo "exit 0"
+        fi
+        test -z "$(ls -A /cache)"
+        echo "ANTT_CACHE_DIR=/cache antt check tests/$1/src (empty cache)"
+        /tools/antt check "tests/$1/src"
+        echo "exit 0"
+        if [[ $1 == positive ]]; then
+            cmp /tmp/library/Resolution.oantt /cache/Resolution.oantt
+            sha256sum /tmp/library/Resolution.oantt /cache/Resolution.oantt
+        fi
+    ' bash "$group"
+}
+echo 'Checking the general statements and the closed examples'
+run_check positive 2>&1 | tee "$log/positive.log"
+test "$(grep -c '0 rejected, 0 with holes$' "$log/positive.log")" = 2
+cache_index() {
+    # The core checker reads whole modules only, never the elaborator's records/.
+    (cd "$out/positive" && find . -type f -name '*.oantt' ! -path './records/*' -print0 | \
+        LC_ALL=C sort -z | xargs -0 -r sha256sum)
+}
+cache_index > "$log/cache.sha256"
+test -s "$log/cache.sha256"
+
+names=(std.Nat.add_comm
+    Resolution.{pick_outside,pick_inside,delete_order,pick_at,pick_spec,pick_size,pick_decompose,pick_last_iff}
+    Resolution.{run_of_delete_equal,delete_equal_of_run,delete_equal_iff_run,pick_equal_iff_run,result_equal_iff_run}
+    Examples.{singleton,first,last,past_end,empty,adjacent,interior_run,interior_residue,interior_pair,prefixed}
+    Examples.{before_binding,sign_matters,two_positions,same_endpoints,left_copy,right_copy,separated,counterexample})
+args=(--kernel both -j 4)
+for name in "${names[@]}"; do args+=(--show "$name"); done
+printf 'antt-core %s /cache\n' "${args[*]}" > "$log/command.txt"
+echo 'Rechecking a read-only cache with both kernels'
+if ! "${runtime[@]}" -v "$out/positive:/cache:ro" "$image" /tools/antt-core \
+        "${args[@]}" /cache > "$log/core.log" 2>&1; then
+    tail -25 "$log/core.log" >&2
+    exit 1
+fi
+cache_index | cmp - "$log/cache.sha256"
+test "$(tail -1 "$log/core.log")" = passed
+test "$(grep '^kernel:' "$log/core.log")" = $'kernel: new\nkernel: proved'
+modules=$(wc -l < "$log/cache.sha256")
+test "$(grep -Fc "\"/cache\": $modules modules checked; not checked: 0" "$log/core.log")" = 2
+test "$(grep -c '^-- it rests on .*native code: 0; axioms: none$' "$log/core.log")" = "${#names[@]}"
+grep -Fxq 'native extensions enabled: none; items that took an answer from native code: 0' "$log/core.log"
+if grep -E 'left out|^not checked|not checked: [1-9]|-- content hash of' "$log/core.log"; then exit 1; fi
+# Retain a short, directly extracted list of the requested statements.
+awk '/^-- it rests on/ {print previous} {previous=$0}' "$log/core.log" > "$log/statements.txt"
+awk '{print $1}' "$log/statements.txt" | cmp - <(printf '"%s"\n' "${names[@]}")
+echo 'Checking the expected failure in a separate empty cache'
+status=0
+run_check negative > "$log/negative.log" 2>&1 || status=$?
+if [[ "$status" != 1 ]] ||
+        ! grep -Fq 'TypeMismatch: in `endpoints_suffice`' "$log/negative.log" ||
+        ! grep -Fq '1 rejected, 0 with holes' "$log/negative.log" ||
+        ! grep -Fq 'expected type `pick 0 (true ∷ false ∷ true ∷ []) ≡ pick 2 (true ∷ false ∷ true ∷ [])`' "$log/negative.log"; then
+    cat "$log/negative.log" >&2
+    echo "Unexpected negative control (exit $status)." >&2
+    exit 1
+fi
+(cd "$here" && sha256sum -c "$log/inputs.sha256" >/dev/null)
+{
+    echo "PASS antt check (separate empty caches, byte-identical Resolution.oantt)"
+    echo "PASS antt-core --kernel both ($modules modules, unchanged cache, ${#names[@]} named statements, no axioms or native answers)"
+    echo "PASS endpoints_suffice rejected with a type error (exit $status)"
+} | tee "$log/summary.txt"
+(cd "$log" && sha256sum *.log *.txt *.sha256 > SHA256SUMS)
